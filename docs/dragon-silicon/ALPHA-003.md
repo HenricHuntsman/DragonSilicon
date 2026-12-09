@@ -11,6 +11,27 @@ Date: 2026-12-09. Stela baseline remains 0.5.0.
 - The existing remote reader has a synthetic byte-range test in stela-cli/src/restore/remote.rs. Its presence is not evidence of a passing test.
 - Python 3.10+ and sufficient storage for a full restore-image workflow remain outstanding.
 
+## Native library test evidence — 2026-12-09
+
+The local Apple Silicon research session reports the following Rust 1.99.1 Cargo unit test summaries. Repeated copies of the same session output are counted only once.
+
+| Suite | Passed | Failed | Ignored | Test execution time |
+|---|---:|---:|---:|---:|
+| stela-formats | 115 | 0 | 0 | 10.05 s |
+| stela-loader | 368 | 0 | 10 | 1.47 s |
+| Total | 483 | 0 | 10 | — |
+
+Commands for reproduction (from the repository root):
+
+```sh
+rustup run 1.99.1 cargo test --locked -p stela-formats --lib
+rustup run 1.99.1 cargo test --locked -p stela-loader --lib
+```
+
+Observed coverage includes GPT, ZIP/ZIP64, split IPSW pieces, corruption rejection, boot manifests, Mach-O/plugin handling, recovery selection, NVRAM and host firmware metadata. These are inherited unit tests, not new translator changes. The source session used `tail` pipelines and did not independently record Cargo's process exit code or a fresh commit hash alongside the results. The last explicitly identified local checkout was dc33db4; exact test revision should be captured on the next run. These are native host tests, not an x86-64 UEFI boot result. Ten ignored tests remain outside the executed coverage.
+
+The compiler and engine test-fixture paths have also been inventoried; no passing compiler/engine execution results were supplied. The new fork validation helper itself remains untested on the MacBook.
+
 ## New fork contribution
 
 The [verification helper](verify-formats.sh) records the repository revision, working-tree status count, free storage, submodule state, pinned compiler details, installed targets and optional tooling. By default it does not build or install anything.
@@ -36,7 +57,8 @@ Record compiler output, test counts and exit code locally. Review and redact log
 - [x] Pinned Rust and two x86-64 targets installed.
 - [x] IPSW command-line utility operational.
 - [x] Add reproducible native format-test helper.
-- [ ] Execute helper and verify the format-test results.
+- [x] Record native format and loader library pass summaries.
+- [ ] Execute fork helper and capture exact test revision and process exit codes.
 - [ ] Verify remote extraction with bounded inputs.
 - [ ] Compare ARM64 instruction semantics against independent references.
 - [ ] Verify x86-64 UEFI build and boot evidence.
