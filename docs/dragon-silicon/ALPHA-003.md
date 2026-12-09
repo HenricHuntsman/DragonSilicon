@@ -32,6 +32,28 @@ Observed coverage includes GPT, ZIP/ZIP64, split IPSW pieces, corruption rejecti
 
 The compiler and engine test-fixture paths have also been inventoried; no passing compiler/engine execution results were supplied. The new fork validation helper itself remains untested on the MacBook.
 
+## Compiler blocker and recovery update — 2026-12-09
+
+The subsequent native ARM64 macOS session attempted `rustup run 1.99.1 cargo test --locked -p stela-compiler --lib`. The compiler test build stopped with 48 compilation errors and 9 warnings; the reported Rust error categories were E0425, E0432 and E0433. These are unresolved-name/import diagnostics, not failing instruction test cases. Only the final 40 lines were retained, so the first causal diagnostics are not available. No root cause or repair is yet confirmed. The format and loader pass counts above remain unchanged.
+
+For the next diagnostic run, retain the complete output locally and capture the exit status without a `tail` pipeline:
+
+```sh
+umask 077
+mkdir -p "$HOME/DragonHub/Recovered-Artifacts/build-logs"
+log="$HOME/DragonHub/Recovered-Artifacts/build-logs/compiler-$(date +%Y%m%d-%H%M%S).log"
+(git rev-parse HEAD; git status --short; rustup run 1.99.1 rustc -vV; rustup run 1.99.1 cargo test --locked -p stela-compiler --lib) > "$log" 2>&1
+result=$?
+printf 'Cargo exit status: %s\n' "$result"
+grep -nE '^error(\[|:)' "$log" | head -20
+```
+
+Inspect the earliest errors and their source locations, including target-specific conditional compilation, before changing Rust code. Keep native ARM64 test results distinct from intended x86-64 host execution. Do not suppress compilation errors or disable tests to obtain a pass.
+
+The latest reported free storage fell to 13 GiB. Full IPSW acquisition remains deferred. Blacktop's macOS installer listing returned the desired 27.2.1 build 26B131, but that listing is not evidence of a downloaded restore IPSW. Remote extraction and actual boot inputs remain untested.
+
+A local recovery workspace has been created and research notes were generated. Kilo session databases, logs and machine-specific inventory remain private; no raw session material or proprietary firmware is included here. No successful direct publisher invocation, upload-ledger entry or remote upload from the MacBook was demonstrated in this session. The fork's publisher and validation helper remain candidates for local verification. The inventory was bounded by output limits, and additional local projects have not been exhaustively identified.
+
 ## New fork contribution
 
 The [verification helper](verify-formats.sh) records the repository revision, working-tree status count, free storage, submodule state, pinned compiler details, installed targets and optional tooling. By default it does not build or install anything.
