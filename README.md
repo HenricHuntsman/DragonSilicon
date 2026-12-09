@@ -1,23 +1,42 @@
 <h1 align="center">
   <img src="assets/stela-icon.png" alt="" width="96"><br>
-  Stela
+  DragonSilicon
 </h1>
 
-A translation-based Apple Silicon layer for x86-64 PCs. It is a UEFI boot
+**An independent DragonHub research continuation of Stela**, with the original source history and GPL-2.0-or-later attribution preserved.
+
+The inherited architecture is a translation-based Apple Silicon layer for x86-64 PCs. It is a UEFI boot
 program with an arm64-to-x86-64 translator, a Metal driver for NVIDIA GPUs and
 a model of Apple silicon hardware. Stela currently presents itself as an M2 Mac mini.
 
 > [!WARNING]
-Stela is still in development. It is slow and still may not boot on supported hardware. Fixes are on the way, please submit a GitHub Issue with your boot logs if you encounter an error!
+> DragonSilicon is experimental. No new bootable binary or successful x86-64 macOS boot has been independently verified by this fork. The inherited Stela architecture and hardware requirements below are not a new compatibility guarantee.
 
-## DragonSilicon research (fork)
+## DragonSilicon development
 
-The DragonSilicon Alpha 002 research snapshot (2026-12-09) documents the recovered baseline, restore-image code paths, toolchain requirements and pending tests. It is a research/documentation update, not a new tested Stela binary. The upstream workspace version remains 0.5.0.
+**Project identity:** DragonSilicon — Apple Silicon translation research under DragonHub.
 
-- [Alpha 002 research notes and verification checklist](docs/dragon-silicon/ALPHA-002.md)
-- [Baseline source commit](https://github.com/HenricHuntsman/Stela/commit/dc33db43f057d8563ce976a38afdd35de999ea22)
+**Current research version:** Alpha 003 (draft validation branch). Original Stela code and workspace version 0.5.0 remain intact. Crate names, executable names and the original icon are retained during the research phase to avoid breaking the build.
 
-Use the research checklist before attempting installation; initial diagnostics must not erase or repartition physical disks. This fork does not imply upstream endorsement.
+| Research stage | Status |
+|---|---|
+| Alpha 001 — source recovery | Baseline preserved |
+| Alpha 002 — architecture and tooling | Published on main |
+| Alpha 003 — native library validation and artifact recovery | [Draft PR #2](../../pull/2) |
+| Alpha 004 — restore-image extraction | Planned |
+| Alpha 005 — translation validation | Planned |
+
+The local Apple Silicon reference session reported 115 format-library tests and 368 loader-library tests passing, with 10 ignored and no failures in those two suites. The compiler test build reported 48 compilation errors; instruction translation and UEFI boot verification remain pending. The precise test revision and independent process exit codes still need capture.
+
+- [Alpha 002 research notes](docs/dragon-silicon/ALPHA-002.md)
+- [Alpha 003 development and test evidence](../../pull/2)
+- [Preserved Stela baseline](../../commit/dc33db43f057d8563ce976a38afdd35de999ea22)
+
+## Heritage and research boundaries
+
+DragonSilicon builds on the work of the original Stela contributors (original repository: [tylertms/Stela](https://github.com/tylertms/Stela)). This is an independent continuation, not an official upstream or Apple-endorsed project. The original LICENSE, NOTICE, third-party notices and Git history remain in place. Keep proprietary Apple firmware and private machine identifiers local; follow applicable software licenses.
+
+Use the research verification checklist before attempting installation. Initial diagnostics must not erase or repartition physical disks. No new executable release has been published by DragonSilicon.
 
 ## Translator
 
@@ -47,7 +66,9 @@ and supports the Metal3 and Apple7 GPU families.
 | USB | xHCI (USB 3) and EHCI controllers, hubs, USB disks. |
 | Input | USB keyboards and mice. PS/2 keyboards, mice and Synaptics or Elantech touchpads. |
 
-## Install
+## Historical Stela installation instructions
+
+The following instructions describe the inherited Stela workflow, not a verified DragonSilicon release. Upstream downloads may be unavailable. Do not use these commands for initial research or on a disk containing valuable data.
 
 1. Download `stela` from the
    [releases page](https://github.com/tylertms/Stela/releases).
@@ -57,7 +78,7 @@ and supports the Metal3 and Apple7 GPU families.
    stick.
 4. Boot the PC from the USB stick.
 
-## Update
+## Historical Stela update instructions
 
 Download the new `stela`, plug the USB stick in and run:
 
@@ -95,7 +116,7 @@ You need [Rust](https://rustup.rs), git, Python 3.10 or newer, and LLVM 21,
 newer also works.
 
 ```sh
-git clone https://github.com/tylertms/Stela
+git clone https://github.com/HenricHuntsman/Stela.git
 cd Stela
 cargo xtask dist
 ```
