@@ -22,21 +22,46 @@ a model of Apple silicon hardware. Stela currently presents itself as an M2 Mac 
 |---|---|
 | Alpha 001 — source recovery | Baseline preserved |
 | Alpha 002 — architecture and tooling | Published on main |
-| Alpha 003 — native library validation and artifact recovery | [Draft PR #2](../../pull/2) |
+| Alpha 003 — native library validation and artifact recovery | [Draft PR #2](https://github.com/HenricHuntsman/DragonSilicon/pull/2) |
 | Alpha 004 — restore-image extraction | Planned |
 | Alpha 005 — translation validation | Planned |
 
 The local Apple Silicon reference session reported 115 format-library tests and 368 loader-library tests passing, with 10 ignored and no failures in those two suites. The compiler test build reported 48 compilation errors; instruction translation and UEFI boot verification remain pending. The precise test revision and independent process exit codes still need capture.
 
 - [Alpha 002 research notes](docs/dragon-silicon/ALPHA-002.md)
-- [Alpha 003 development and test evidence](../../pull/2)
-- [Preserved Stela baseline](../../commit/dc33db43f057d8563ce976a38afdd35de999ea22)
+- [Alpha 003 development and test evidence](https://github.com/HenricHuntsman/DragonSilicon/pull/2)
+- [Preserved Stela baseline](https://github.com/HenricHuntsman/DragonSilicon/commit/dc33db43f057d8563ce976a38afdd35de999ea22)
 
 ## Heritage and research boundaries
 
 DragonSilicon builds on the work of the original Stela contributors (original repository: [tylertms/Stela](https://github.com/tylertms/Stela)). This is an independent continuation, not an official upstream or Apple-endorsed project. The original LICENSE, NOTICE, third-party notices and Git history remain in place. Keep proprietary Apple firmware and private machine identifiers local; follow applicable software licenses.
 
 Use the research verification checklist before attempting installation. Initial diagnostics must not erase or repartition physical disks. No new executable release has been published by DragonSilicon.
+
+## Start here — research checkout
+
+For existing local Stela clones, keep your files and history. From the existing checkout, inspect the remote and working tree first:
+
+```sh
+git remote -v
+git status --short
+```
+
+If origin points to the former HenricHuntsman/Stela fork, update only that remote:
+
+```sh
+git remote set-url origin https://github.com/HenricHuntsman/DragonSilicon.git
+git fetch origin
+```
+
+The local directory does not need to be renamed. For a new checkout:
+
+```sh
+git clone --depth=1 https://github.com/HenricHuntsman/DragonSilicon.git
+cd DragonSilicon
+```
+
+For the current experimental tools and test evidence, see [Alpha 003 research branch](https://github.com/HenricHuntsman/DragonSilicon/tree/research/dragon-silicon-alpha-003/docs/dragon-silicon) and [PR #2](https://github.com/HenricHuntsman/DragonSilicon/pull/2). These tools are not yet merged. Run scoped native library tests before attempting a full distribution build. No proprietary firmware or private session databases should be committed.
 
 ## Translator
 
@@ -116,8 +141,8 @@ You need [Rust](https://rustup.rs), git, Python 3.10 or newer, and LLVM 21,
 newer also works.
 
 ```sh
-git clone https://github.com/HenricHuntsman/Stela.git
-cd Stela
+git clone https://github.com/HenricHuntsman/DragonSilicon.git
+cd DragonSilicon
 cargo xtask dist
 ```
 
