@@ -1,7 +1,15 @@
 <h1 align="center">
-  <img src="assets/stela-icon.png" alt="" width="96"><br>
   DragonSilicon
 </h1>
+
+<p align="center"><strong>Alpha 003 · Revival Edition</strong><br>ARM64 / ARM64e → x86-64 · UEFI research · DragonHub</p>
+
+<p align="center">
+  <a href="https://github.com/HenricHuntsman/DragonSilicon/pull/2">Current development</a> ·
+  <a href="https://github.com/HenricHuntsman/DragonSilicon/issues">Issues</a> ·
+  <a href="https://github.com/HenricHuntsman/DragonSilicon/releases">Releases</a> ·
+  <a href="LICENSE">License</a>
+</p>
 
 **An independent DragonHub research continuation of Stela**, with the original source history and GPL-2.0-or-later attribution preserved.
 
@@ -12,11 +20,26 @@ a model of Apple silicon hardware. Stela currently presents itself as an M2 Mac 
 > [!WARNING]
 > DragonSilicon is experimental. No new bootable binary or successful x86-64 macOS boot has been independently verified by this fork. The inherited Stela architecture and hardware requirements below are not a new compatibility guarantee.
 
+## Project dashboard
+
+| Component | Last reported research evidence |
+|---|---|
+| Native reference environment | Apple M2, ARM64 macOS; Rust 1.99.1 |
+| Format library | 115 passed, 0 failed |
+| Loader library | 368 passed, 0 failed, 10 ignored |
+| Compiler library | Test compilation blocked: 48 errors, 9 warnings |
+| Execution engine | Native/target execution validation pending |
+| Restore-image extraction | Tooling identified; real extraction not yet verified |
+| x86-64 UEFI boot | Not independently verified |
+| Artifact recovery and publishing | Candidate tools on the Alpha 003 branch |
+
+The **483 passing tests** are inherited native library tests reported in the local development session, not a claim that a new DragonSilicon distribution or its translator is production-ready. See [Alpha 003 evidence and limitations](https://github.com/HenricHuntsman/DragonSilicon/blob/research/dragon-silicon-alpha-003/docs/dragon-silicon/ALPHA-003.md).
+
 ## DragonSilicon development
 
 **Project identity:** DragonSilicon — Apple Silicon translation research under DragonHub.
 
-**Current research version:** Alpha 003 (draft validation branch). Original Stela code and workspace version 0.5.0 remain intact. Crate names, executable names and the original icon are retained during the research phase to avoid breaking the build.
+**Current research version:** Alpha 003 (draft validation branch). Original Stela code and workspace version 0.5.0 remain intact. Crate names and executable names are retained during the research phase to avoid breaking the build. The original icon is preserved in the assets directory as part of the project's heritage.
 
 | Research stage | Status |
 |---|---|
@@ -117,10 +140,10 @@ On Windows, open Terminal with Run as administrator and run:
 .\stela.exe update
 ```
 
-## Logs
+## Historical Stela boot-log instructions
 
 If Stela does not work, plug the USB stick into any computer with `stela` and
-save the boot log. Include `log.txt` in your GitHub Issue. Save it before you
+save the boot log. Review and redact a copy of `log.txt` before including it in a [DragonSilicon issue](https://github.com/HenricHuntsman/DragonSilicon/issues). Do not publish credentials, private identifiers or proprietary firmware. Save it before you
 start Stela again many times: the log keeps the start of each of the last
 eight boots, but only the latest part of a long run.
 
@@ -156,6 +179,10 @@ software license agreement and terms of use.
 
 Stela's code is GPL-2.0-or-later. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-## Community
+## Community and contributions
 
-[Discord Server](https://discord.gg/aSkwrJEMYc)
+Use the [DragonSilicon issue tracker](https://github.com/HenricHuntsman/DragonSilicon/issues) for reproducible bugs, proposals and test evidence. Use [pull requests](https://github.com/HenricHuntsman/DragonSilicon/pulls) for reviewable changes; keep original attribution and licenses intact.
+
+When reporting a result, include the Git revision, host architecture, compiler/toolchain, relevant command, exit status and pass/fail counts. Redact private logs and keep Apple payloads local.
+
+Historical Stela community link: [Discord](https://discord.gg/aSkwrJEMYc) (availability and affiliation with DragonSilicon are not established).
