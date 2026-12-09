@@ -2,7 +2,9 @@
 
 Date: 2026-12-09
 
-Status: documentation and research recovery update, not a new tested Stela binary or upstream release. Stela's workspace version remains 0.5.0. Baseline: [`dc33db4`](https://github.com/HenricHuntsman/Stela/commit/dc33db43f057d8563ce976a38afdd35de999ea22).
+This is a historical snapshot of the recovered Stela fork, now named DragonSilicon. For subsequent toolchain and test evidence, see [Alpha 003](https://github.com/HenricHuntsman/DragonSilicon/pull/2).
+
+Status: documentation and research recovery update, not a new tested Stela binary or upstream release. Stela's workspace version remains 0.5.0. Baseline: [`dc33db4`](https://github.com/HenricHuntsman/DragonSilicon/commit/dc33db43f057d8563ce976a38afdd35de999ea22).
 
 ## Scope
 
