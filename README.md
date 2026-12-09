@@ -27,8 +27,10 @@ a model of Apple silicon hardware. Stela currently presents itself as an M2 Mac 
 | Native reference environment | Apple M2, ARM64 macOS; Rust 1.99.1 |
 | Format library | 115 passed, 0 failed |
 | Loader library | 368 passed, 0 failed, 10 ignored |
-| Compiler library | Test compilation blocked: 48 errors, 9 warnings |
-| Execution engine | Native/target execution validation pending |
+| Compiler library | Native debug build succeeded; lib-test compilation blocked (48 errors) |
+| Execution engine | Native debug build succeeded; lib-test compilation blocked (31 errors) |
+| Installer CLI | Native macOS debug build and help/status invocation verified in local log |
+| OverSeen audit | Ten ignored test prerequisites identified; FAT32 writer and UEFI build path located |
 | Restore-image extraction | Tooling identified; real extraction not yet verified |
 | x86-64 UEFI boot | Not independently verified |
 | Artifact recovery and publishing | Candidate tools on the Alpha 003 branch |
@@ -49,10 +51,12 @@ The **483 passing tests** are inherited native library tests reported in the loc
 | Alpha 004 — restore-image extraction | Planned |
 | Alpha 005 — translation validation | Planned |
 
-The local Apple Silicon reference session reported 115 format-library tests and 368 loader-library tests passing, with 10 ignored and no failures in those two suites. The compiler test build reported 48 compilation errors; instruction translation and UEFI boot verification remain pending. The precise test revision and independent process exit codes still need capture.
+The local Apple Silicon reference session reported 115 format-library tests and 368 loader-library tests passing, with 10 ignored and no failures in those two suites. The compiler and engine native library builds succeeded, but their lib-test builds reported 48 and 31 compilation errors. Some diagnostics indicate x86-64-specific execution tests on the ARM64 reference host. The full UEFI build was requested in the 13:29 AEDT session, with no result supplied. Instruction translation and UEFI boot verification remain pending. The precise test revision and independent process exit codes still need capture.
 
 - [Alpha 002 research notes](docs/dragon-silicon/ALPHA-002.md)
 - [Alpha 003 development and test evidence](https://github.com/HenricHuntsman/DragonSilicon/pull/2)
+- [OverSeen 001 — dependency and portable boot audit](https://github.com/HenricHuntsman/DragonSilicon/blob/research/dragon-silicon-alpha-003/docs/dragon-silicon/OVERSEEN-001.md)
+- [OverSeen 002 — UEFI build checkpoint](https://github.com/HenricHuntsman/DragonSilicon/blob/research/dragon-silicon-alpha-003/docs/dragon-silicon/OVERSEEN-002.md)
 - [Preserved Stela baseline](https://github.com/HenricHuntsman/DragonSilicon/commit/dc33db43f057d8563ce976a38afdd35de999ea22)
 
 ## Heritage and research boundaries
