@@ -56,6 +56,24 @@ The latest reported free storage fell to 13 GiB. Full IPSW acquisition remains d
 
 A local recovery workspace has been created and research notes were generated. Kilo session databases, logs and machine-specific inventory remain private; no raw session material or proprietary firmware is included here. No successful direct publisher invocation, upload-ledger entry or remote upload from the MacBook was demonstrated in this session. The fork's publisher and validation helper remain candidates for local verification. The inventory was bounded by output limits, and additional local projects have not been exhaustively identified.
 
+## Afternoon native build evidence — 2026-12-09, 13:07 AEDT session
+
+On the ARM64 macOS reference host, Rust 1.99.1 reported successful development-profile builds:
+
+| Package | Command (from checkout) | Reported elapsed time |
+|---|---|---:|
+| stela-engine | cargo build --locked -p stela-engine | 12.94 s |
+| stela-compiler | cargo build --locked -p stela-compiler | 6.22 s |
+| stela-cli | cargo build --locked -p stela-cli | 53.74 s |
+
+Commands were invoked with `rustup run 1.99.1` and piped to tail. The Cargo completion messages are recorded; exact revision and independent exit status are still absent. A subsequent directory listing showed `target/debug/stela` (48,273,032 bytes), and its --help invocation returned the installer CLI help. The status command reported no mounted STELA volume. Neither command created a stick. The CLI help advertises physical-stick operations and dry-run; regular-file image support remains unverified. No complete UEFI image, physical USB installer or boot has been demonstrated.
+
+The compiler lib-test build still reported 48 errors and 9 warnings; unresolved imports involve x86_64 native/execution modules. The engine lib-test build reported 31 errors and 2 warnings, including E0570 (sysv64 ABI unsupported on this target), E0599 (unsupported Mapping lacks entry), E0603 and unresolved names/imports. These findings suggest host-target test gating issues, not proof of a faulty translation algorithm. Inspect architecture guards and run intended native x86-64 tests on a suitable host before applying source changes. Production library compilation does not establish translated execution correctness.
+
+A repeated format-library run reported 115 passed, zero failed, in 10.30 s; this does not increase the unique reported total of 483 passes. The EL1 scalar load/store fixture paths were located and load encodings inspected, not executed.
+
+Portable-image plan: prepare independent build scripts and manifests on the MacBook; keep proprietary restore data local; investigate the inherited builder's file-backed interface before designing an image workflow; verify EFI architecture and component hashes, then test on an isolated x86-64 environment at home. Do not write to physical devices during MacBook research. A native macOS debug CLI is not the x86-64 UEFI boot application.
+
 ## New fork contribution
 
 The [verification helper](verify-formats.sh) records the repository revision, working-tree status count, free storage, submodule state, pinned compiler details, installed targets and optional tooling. By default it does not build or install anything.
