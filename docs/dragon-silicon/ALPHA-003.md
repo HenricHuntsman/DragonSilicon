@@ -2,6 +2,8 @@
 
 Date: 2026-12-09. Stela baseline remains 0.5.0.
 
+**Canonical repository:** [HenricHuntsman/DragonSilicon](https://github.com/HenricHuntsman/DragonSilicon). The existing fork was renamed in place, preserving Git history and the original Stela attribution. Local directories and internal Rust package names need not change. The publisher should now use `--project DragonSilicon` and the canonical origin URL. See the [main README](https://github.com/HenricHuntsman/DragonSilicon/blob/main/README.md) for migration instructions.
+
 ## New evidence since Alpha 002
 
 - Rust 1.99.1 installed on the ARM64 macOS reference host.
