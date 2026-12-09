@@ -10,6 +10,15 @@ a model of Apple silicon hardware. Stela currently presents itself as an M2 Mac 
 > [!WARNING]
 Stela is still in development. It is slow and still may not boot on supported hardware. Fixes are on the way, please submit a GitHub Issue with your boot logs if you encounter an error!
 
+## DragonSilicon research (fork)
+
+The DragonSilicon Alpha 002 research snapshot (2026-12-09) documents the recovered baseline, restore-image code paths, toolchain requirements and pending tests. It is a research/documentation update, not a new tested Stela binary. The upstream workspace version remains 0.5.0.
+
+- [Alpha 002 research notes and verification checklist](docs/dragon-silicon/ALPHA-002.md)
+- [Baseline source commit](https://github.com/HenricHuntsman/Stela/commit/dc33db43f057d8563ce976a38afdd35de999ea22)
+
+Use the research checklist before attempting installation; initial diagnostics must not erase or repartition physical disks. This fork does not imply upstream endorsement.
+
 ## Translator
 
 An ahead-of-time and just-in-time compiler translates arm64e code to x86-64.
