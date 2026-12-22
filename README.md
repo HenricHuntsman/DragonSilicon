@@ -11,6 +11,8 @@
   <a href="LICENSE">License</a>
 </p>
 
+[Fedora lab notes · Alpha005–012](docs/fedora-alpha012.md) cover the local ARM64 tests, UART console and two-boot storage check.
+
 **An independent DragonHub research continuation of Stela**, with the original source history and GPL-2.0-or-later attribution preserved.
 
 The inherited architecture is a translation-based Apple Silicon layer for x86-64 PCs. It is a UEFI boot
