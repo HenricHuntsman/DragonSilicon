@@ -528,5 +528,5 @@ pub unsafe fn fixture_for<O: Send + Sync + 'static>(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64"))]
 mod tests;

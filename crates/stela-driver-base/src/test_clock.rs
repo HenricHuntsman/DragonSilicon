@@ -36,13 +36,23 @@ pub fn virtualize() -> Guard {
     STATE.with(|state| {
         let mut current = state.get();
         if current.guards == 0 {
-            // SAFETY: RDTSC has no memory effects; x86-64 always has it.
-            current.now = current.now.max(unsafe { core::arch::x86_64::_rdtsc() });
+            current.now = current.now.max(initial_counter());
         }
         current.guards += 1;
         state.set(current);
     });
     Guard(PhantomData)
+}
+
+#[cfg(target_arch = "x86_64")]
+fn initial_counter() -> u64 {
+    // SAFETY: RDTSC has no memory effects; x86-64 always has it.
+    unsafe { core::arch::x86_64::_rdtsc() }
+}
+
+#[cfg(not(target_arch = "x86_64"))]
+fn initial_counter() -> u64 {
+    0
 }
 
 /// Advance an active fixture clock by a calibrated interval.

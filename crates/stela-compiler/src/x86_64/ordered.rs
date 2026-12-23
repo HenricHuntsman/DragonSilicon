@@ -311,7 +311,7 @@ fn snapshot_value(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
 mod tests {
     use super::*;
     use crate::x86_64::MemoryChecks;

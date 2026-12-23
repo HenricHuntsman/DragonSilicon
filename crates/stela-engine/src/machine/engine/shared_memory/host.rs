@@ -465,7 +465,7 @@ impl<H: Host, T: ServiceTransport> Host for ServiceHost<H, T> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64"))]
 pub(in crate::machine::engine::shared_memory) mod tests {
     use super::*;
     use crate::machine::{

@@ -335,6 +335,7 @@ mod tests {
         );
     }
 
+    #[cfg(target_arch = "x86_64")]
     #[test]
     fn memory_inputs_are_bounded() -> Result<()> {
         let folder = tempfile::tempdir()?;

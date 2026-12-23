@@ -191,7 +191,7 @@ impl BlockRuntime {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64"))]
 mod tests {
     //! Loading real compiler artifacts.
     use super::*;

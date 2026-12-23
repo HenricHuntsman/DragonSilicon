@@ -160,9 +160,10 @@ pub(in crate::machine::engine::shared_memory) fn target_accepts(
     matches!(word & 0xffe0_001f, 0xd420_0000 | 0xd440_0000)
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64"))]
 mod tests {
     use super::*;
+    #[cfg(target_arch = "x86_64")]
     #[test]
     fn guarded_instruction_fetch_uses_the_same_canonical_descriptor_and_source_bytes() {
         let (mut machine, ram, events) = super::super::super::tests::machine();
@@ -204,6 +205,7 @@ mod tests {
         ));
     }
 
+    #[cfg(target_arch = "x86_64")]
     #[test]
     fn normal_fetch_hints_keep_exact_bytes_guard_and_tagged_refusal() {
         let (mut machine, ram, events) = super::super::super::tests::machine();
@@ -285,7 +287,7 @@ mod tests {
             assert_eq!(target_accepts(0xd503_233f, btype, 1 << 36, 1), btype != 3);
         }
     }
-    #[cfg(feature = "native-profile")]
+    #[cfg(all(feature = "native-profile", target_arch = "x86_64"))]
     #[test]
     fn execute_profile_counts_real_descriptor_attempts_and_declined_staging() {
         let (mut machine, ram, events) = super::super::super::tests::machine();

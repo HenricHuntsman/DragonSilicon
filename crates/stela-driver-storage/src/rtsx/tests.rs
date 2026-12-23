@@ -438,8 +438,15 @@ impl Chip {
     /// The counter the host's clock reads, virtual under `test_clock`.
     fn ticks() -> u64 {
         crate::test_clock::read().unwrap_or_else(|| {
-            // SAFETY: RDTSC has no memory effects; x86-64 always has it.
-            unsafe { core::arch::x86_64::_rdtsc() }
+            #[cfg(target_arch = "x86_64")]
+            {
+                // SAFETY: RDTSC has no memory effects; x86-64 always has it.
+                unsafe { core::arch::x86_64::_rdtsc() }
+            }
+            #[cfg(not(target_arch = "x86_64"))]
+            {
+                0u64
+            }
         })
     }
     fn low_voltage_phy(&self) -> u16 {

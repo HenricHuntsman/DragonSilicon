@@ -1,0 +1,2 @@
+# Mac Alpha004 source recovery (22 December 2026 AEDT)
+This checkpoint applies the 44 changed Rust files recovered from the Mac Alpha004 live-source ZIP against the verified Alpha003 Git baseline. The archive omitted a compiler test file, so the tracked file is retained rather than deleted. Existing main documentation, gitlinks and licenses remain intact. Earlier recorded Rosetta engine: 1893 passed, 23 failed, 28 ignored; this is historical evidence, not a new regression run. The later Alpha013 checkpoint retains these same 44 changed Rust blobs.

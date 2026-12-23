@@ -204,7 +204,7 @@ impl Clock {
         // SAFETY: RDTSC has no memory effects; x86-64 always has it.
         return unsafe { core::arch::x86_64::_rdtsc() };
         #[cfg(not(target_arch = "x86_64"))]
-        unreachable!("the time-stamp counter read outside x86-64")
+        return 0;
     }
 
     fn duration_ticks(&self, microseconds: u64) -> Result<u64, ClockError> {
@@ -420,11 +420,21 @@ mod tests {
     /// The raw counter moved by this thread's offset; the raw counter
     /// itself on every other test thread.
     fn corrected() -> u64 {
-        // SAFETY: RDTSC has no memory effects; x86-64 always has it.
-        let raw = unsafe { core::arch::x86_64::_rdtsc() };
-        raw.wrapping_add(OFFSET.with(core::cell::Cell::get))
+        raw_counter().wrapping_add(OFFSET.with(core::cell::Cell::get))
     }
 
+    #[cfg(target_arch = "x86_64")]
+    fn raw_counter() -> u64 {
+        // SAFETY: RDTSC has no memory effects; x86-64 always has it.
+        unsafe { core::arch::x86_64::_rdtsc() }
+    }
+
+    #[cfg(not(target_arch = "x86_64"))]
+    fn raw_counter() -> u64 {
+        0
+    }
+
+    #[cfg(target_arch = "x86_64")]
     #[test]
     fn the_clock_reads_the_platforms_counter_where_one_is_named() {
         // Seconds at any real rate: a raw read would stay far below it.

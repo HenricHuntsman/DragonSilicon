@@ -2663,9 +2663,9 @@ fn branch_condition_with(
 mod flag_cost_tests;
 #[cfg(test)]
 mod host_cost;
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
 mod lazy_flags_tests;
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
 mod tests;
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
 mod vector_cache_tests;

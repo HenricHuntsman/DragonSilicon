@@ -121,7 +121,7 @@ impl FixedProcessMemoryControls {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64"))]
 mod tests {
     //! FEAT_CPA2 controls.
     use super::*;

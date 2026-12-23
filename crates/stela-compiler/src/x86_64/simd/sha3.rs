@@ -142,7 +142,7 @@ pub(super) fn emit(code: &mut Code, operand: &Operand, target: TargetCpu) {
     commit(code, operand.destination, RESULT);
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
 mod tests {
     use super::*;
     use alloc::vec;

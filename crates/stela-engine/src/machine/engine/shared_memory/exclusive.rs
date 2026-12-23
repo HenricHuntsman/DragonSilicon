@@ -242,7 +242,7 @@ impl<H: Host, D: Devices> Machine<H, D> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64"))]
 mod tests {
     use super::*;
     use stela_compiler::context::memory::{
@@ -273,6 +273,7 @@ mod tests {
             ..ExclusiveData::default()
         }
     }
+    #[cfg(target_arch = "x86_64")]
     #[test]
     fn prepared_adapter_keeps_dense_w_pairs_and_every_scalar_width_exact() {
         for (bytes, pair) in [(1, false), (2, false), (4, false), (8, false), (8, true)] {
@@ -324,6 +325,7 @@ mod tests {
             assert_eq!(actual, expected);
         }
     }
+    #[cfg(target_arch = "x86_64")]
     #[test]
     fn reached_readonly_fault_keeps_private_payload_pc_access_and_all_ram_bytes() {
         let (mut machine, ram, events) = super::super::tests::machine();

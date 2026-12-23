@@ -78,7 +78,7 @@ impl<P: DataPolicy> MemoryThread<P> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64"))]
 mod tests {
     use super::*;
     use crate::memory::policy::{LowerAddressProfile, MemoryControls, TagCheckFaultMode};

@@ -191,5 +191,5 @@ pub(super) fn emit(code: &mut Code, instruction: &AmxInstruction) -> Vec<Patch> 
     exits
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
 mod tests;

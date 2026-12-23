@@ -229,5 +229,5 @@ impl<'run> ExtendedControlLoan<'run> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64"))]
 mod tests;

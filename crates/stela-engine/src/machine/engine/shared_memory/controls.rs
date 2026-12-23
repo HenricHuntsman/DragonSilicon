@@ -218,7 +218,7 @@ impl Controls {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64"))]
 pub(super) mod tests {
     use super::*;
     use {

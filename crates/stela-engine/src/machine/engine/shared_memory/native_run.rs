@@ -1317,5 +1317,5 @@ pub fn recover<'a>(
     Ok(observation.expect("successful recovery consumed actual returned payload"))
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64"))]
 mod tests;

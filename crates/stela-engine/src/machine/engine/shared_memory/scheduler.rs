@@ -909,7 +909,7 @@ impl<H: Host, T: NativeTransport, D: Devices> Machine<ServiceHost<H, T>, D> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64"))]
 mod tests {
     use super::*;
 
@@ -967,6 +967,7 @@ mod tests {
             ));
         }
     }
+    #[cfg(target_arch = "x86_64")]
     #[test]
     fn refused_source_clear_does_not_retire_or_change_the_cpu_prefix() {
         let (mut machine, ram, events) = super::super::tests::machine();

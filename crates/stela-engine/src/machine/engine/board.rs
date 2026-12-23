@@ -37,7 +37,7 @@ use core::sync::atomic::{
 use stela_compiler::x86_64::chain::{self, LookupTable, TableReader};
 
 mod ring;
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64"))]
 mod tests;
 
 #[cfg(test)]

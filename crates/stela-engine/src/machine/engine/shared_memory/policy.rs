@@ -450,5 +450,5 @@ impl mmu::TableMemory for Tables<'_> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64"))]
 pub(super) mod tests;

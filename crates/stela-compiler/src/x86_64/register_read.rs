@@ -1773,7 +1773,7 @@ fn finish_unless<const N: usize>(mut code: Vec<u8>, misses: [Patch; N], pc: Gues
     Thunk::new(code, Some(next), None)
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
 mod tests {
     use super::*;
     use crate::Anchor;

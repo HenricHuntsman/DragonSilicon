@@ -450,5 +450,5 @@ pub(crate) fn place(code: &mut Code, slow: Slow) {
     super::block::direct_exit_with(&mut asm, slow.pc, ExitKind::Amx);
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
 mod tests;
