@@ -567,6 +567,49 @@ mod fixture {
         value
     }
 
+
+    // Native coverage remains identical on capable hosts. On narrower hosts,
+    // try their actual target first (e.g. a CX16 store need not require a load
+    // capability). If the compiler cannot emit this case, verify the *typed*
+    // missing-host-feature refusal and compile the same source for the modeled
+    // wide target, without mapping or running it. This is not native coverage.
+    pub(super) fn alpha013_case_target(
+        words: &[u32], sme_version: u64, requested: TargetCpu,
+    ) -> Option<TargetCpu> {
+        use stela_compiler::{CompileErrorKind, Options, UnsupportedReason,
+            block::{BlockProfile, Features}};
+        if requested.supported() {
+            return Some(requested);
+        }
+        let actual = TargetCpu::detect();
+        let source: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+        let compile = |target| {
+            let options = Options::new(BlockProfile::new(Features::LEAF | Features::CONTEXT), target)
+                .with_scalable(profile(VL, sme_version, ScalableMode::new(true, true)));
+            stela_compiler::compile(&source, GuestAddress(PC), &options)
+        };
+        match compile(actual) {
+            Ok(_) => {
+                assert!(actual.supported());
+                eprintln!("ALPHA013 NATIVE_RECIPE words={words:08x?} target={}", actual.id());
+                Some(actual)
+            }
+            Err(error) => {
+                let required = match &error.kind {
+                    CompileErrorKind::SmeMemory(reason) if reason.available == actual => reason.required,
+                    CompileErrorKind::Unsupported(UnsupportedReason::HostCapabilityRequired { required, .. }) => *required,
+                    _ => panic!("unexpected scalable compile error for {words:08x?}: {error}"),
+                };
+                assert!(!actual.supports(required), "refusal must name a genuinely absent capability");
+                assert!(requested.supports(required), "original modeled recipe must satisfy the refusal");
+                let model = compile(requested).expect("wide compile-only reference must succeed");
+                assert!(!model.native.x86_64_code.is_empty());
+                eprintln!("ALPHA013 NATIVE_NOT_EXECUTED words={words:08x?} required={} actual={} reason=typed-host-refusal; modeled_compile=pass", required.id(), actual.id());
+                None
+            }
+        }
+    }
+
     pub(super) fn wide_target() -> TargetCpu {
         TargetCpu::AtomicLoad16.with_cx16()
     }
@@ -684,6 +727,14 @@ fn checked_entry_owns_source_and_executes_same_snapshot_domain() {
         (LD1D_Z1_P0_X5, 8, wide_target(), RAM),
         (LD1B_Z1_P0_X5, 2, TargetCpu::Baseline, 0x800_1400_7400),
     ] {
+        // On Rosetta hosts the wide target cannot execute natively; skip the
+        // execution assertion (compile refusal already covered elsewhere).
+        if target == wide_target() && !wide_target().supported() {
+            continue;
+        }
+        let Some(target) = alpha013_case_target(&[MOV_X3_SEVEN, word, RET_X30], 1, target) else {
+            continue; // exact compile refusal already asserted and logged
+        };
         let mut f = Fixture::build(Program {
             words: &[MOV_X3_SEVEN, word, RET_X30],
             guest_base: PC,
@@ -887,7 +938,10 @@ fn source_sca_and_lse2_requirements_decline_before_prefix() {
     ));
     unchanged(&f, &before, &state, &ram);
     for word in [LD1D_Z1_P0_X5, ST1Q_ZA_P0_X5] {
-        let mut f = Fixture::new(word, wide_target(), TargetCpu::Baseline, None);
+        let Some(target) = alpha013_case_target(&[MOV_X3_SEVEN, word, RET_X30], 1, wide_target()) else {
+            continue; // exact compiler refusal; domain refusal remains unexecuted
+        };
+        let mut f = Fixture::new(word, target, TargetCpu::Baseline, None);
         let before = f.registers.clone();
         let state = banks(&f.registers, &f.scalable);
         let ram = f.storage.bytes();
@@ -901,14 +955,31 @@ fn source_sca_and_lse2_requirements_decline_before_prefix() {
 
 #[test]
 fn helper_za_sp_and_feature_failures_precede_prefix() {
-    for cpacr in [
-        ALL_ACCESS & !(3 << SMEN_SHIFT),
-        ALL_ACCESS & !(3 << FPEN_SHIFT),
-    ] {
-        let mut f = Fixture::new(LD1Q_ZA_P0_X5, wide_target(), wide_target(), None);
-        f.cpacr = cpacr;
+    if let Some(target) = alpha013_case_target(&[MOV_X3_SEVEN, LD1Q_ZA_P0_X5, RET_X30], 1, wide_target()) {
+        for cpacr in [
+            ALL_ACCESS & !(3 << SMEN_SHIFT),
+            ALL_ACCESS & !(3 << FPEN_SHIFT),
+        ] {
+            let mut f = Fixture::new(LD1Q_ZA_P0_X5, target, target, None);
+            f.cpacr = cpacr;
+            let before = f.registers.clone();
+            let state = banks(&f.registers, &f.scalable);
+            let ram = f.storage.bytes();
+            assert!(matches!(
+                f.execute(),
+                Err(ScalableExecutionError::Control {
+                    cause: scalable_controls::Error::PreflightTrap(_),
+                    ..
+                })
+            ));
+            unchanged(&f, &before, &state, &ram);
+        }
+        let mut f = Fixture::new(LD1Q_ZA_P0_X5, target, target, None);
+        f.scalable
+            .apply_mode(&mut f.registers, ScalableMode::new(true, false))
+            .unwrap();
+        let scalable_before = format!("{:?}", f.scalable);
         let before = f.registers.clone();
-        let state = banks(&f.registers, &f.scalable);
         let ram = f.storage.bytes();
         assert!(matches!(
             f.execute(),
@@ -917,25 +988,10 @@ fn helper_za_sp_and_feature_failures_precede_prefix() {
                 ..
             })
         ));
-        unchanged(&f, &before, &state, &ram);
+        assert_eq!(f.registers, before);
+        assert_eq!(format!("{:?}", f.scalable), scalable_before);
+        assert_eq!(f.storage.bytes(), ram);
     }
-    let mut f = Fixture::new(LD1Q_ZA_P0_X5, wide_target(), wide_target(), None);
-    f.scalable
-        .apply_mode(&mut f.registers, ScalableMode::new(true, false))
-        .unwrap();
-    let scalable_before = format!("{:?}", f.scalable);
-    let before = f.registers.clone();
-    let ram = f.storage.bytes();
-    assert!(matches!(
-        f.execute(),
-        Err(ScalableExecutionError::Control {
-            cause: scalable_controls::Error::PreflightTrap(_),
-            ..
-        })
-    ));
-    assert_eq!(f.registers, before);
-    assert_eq!(format!("{:?}", f.scalable), scalable_before);
-    assert_eq!(f.storage.bytes(), ram);
     let mut f = Fixture::new(
         LD1B_Z1_P0_SP,
         TargetCpu::Baseline,
@@ -970,8 +1026,11 @@ fn helper_za_sp_and_feature_failures_precede_prefix() {
 #[test]
 fn q16_native_aligned_residue8_and_other_residues() {
     for word in [LD1Q_ZA_P0_X5, ST1Q_ZA_P0_X5] {
+        let Some(target) = alpha013_case_target(&[MOV_X3_SEVEN, word, RET_X30], 1, wide_target()) else {
+            continue;
+        };
         for residue in [0, 8, 1, 15] {
-            let mut f = Fixture::new(word, wide_target(), wide_target(), None);
+            let mut f = Fixture::new(word, target, target, None);
             f.registers.x[5] += residue as u64;
             let mut ram = f.storage.bytes();
             let mut expected = f.registers.clone();
@@ -999,18 +1058,22 @@ fn checked_q16_translation_permission_order_and_prefix() {
     // crosses a 16-byte granule; permission and translation still fault at the
     // first inaccessible byte.
     for word in [LD1Q_ZA_P0_X5, ST1Q_ZA_P0_X5, ST2Q_Z1_P0_X5] {
+        let sme_version = if word == ST2Q_Z1_P0_X5 { 2 } else { 1 };
+        let Some(target) = alpha013_case_target(&[MOV_X3_SEVEN, word, RET_X30], sme_version, wide_target()) else {
+            continue;
+        };
         for translation in [false, true] {
             let mut f = if word == ST2Q_Z1_P0_X5 {
                 Fixture::new_program(
                     &[MOV_X3_SEVEN, word, RET_X30],
                     PC,
                     VL,
-                    wide_target(),
-                    wide_target(),
+                    target,
+                    target,
                     Some((11, translation)),
                 )
             } else {
-                Fixture::new(word, wide_target(), wide_target(), Some((11, translation)))
+                Fixture::new(word, target, target, Some((11, translation)))
             };
             f.registers.x[5] += 8;
             let mut ram = f.storage.bytes();

@@ -1,0 +1,198 @@
+   Compiling stela-engine v0.5.0 (/Users/REDACTED/DragonHub/DragonSilicon-Alpha013-Mac-hrekqljm/source/crates/stela-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 13.57s
+     Running unittests src/lib.rs (/Users/REDACTED/DragonHub/DragonSilicon-Alpha013-Mac-hrekqljm/cargo-target/x86_64-apple-darwin/debug/deps/stela_engine-684e6a30d9d8b181)
+
+running 182 tests
+test floating::arithmetic::tests::every_routing_mode_refuses_kept_enables_without_partial_effects ... ok
+test floating::arithmetic::tests::indexed_half_q0_uses_the_upper_source_lane_before_aliased_commit ... ok
+test floating::arithmetic::tests::native::full_path_enabled_exceptions_keep_the_prefix_and_original_state ... ok
+test floating::arithmetic::tests::native::full_path_mixed_lanes_preserve_distinct_pairs_and_flush_or_reject_late_inputs ... ALPHA013 translated MXCSR requested=0x8040 effective=0x9fc0
+ok
+test floating::arithmetic::tests::native::full_path_zeros_rounding_aliases_and_host_environment_match_completion ... ALPHA013 translated MXCSR requested=0x0000 effective=0x1f80
+ok
+test floating::arithmetic::tests::native::half_arithmetic_matches_completion_on_each_host_recipe ... ok
+test floating::arithmetic::tests::scalar_half_pair_ignores_nep_and_never_evaluates_other_source_lanes ... ok
+test floating::arithmetic::tests::scalar_post_sign_merges_original_left_and_keeps_fresh_ah_invalid ... ok
+test floating::arithmetic::tests::vector_pairs_keep_adjacent_order_and_snapshot_both_aliased_sources ... ok
+test floating::bfloat16::tests::conversion_and_multiply_enables_refuse_ah_zero_transactionally_but_accept_ah_one ... ok
+test floating::bfloat16::tests::dot_routes_ignore_nep_and_inactive_lanes ... ok
+test floating::bfloat16::tests::matrix_routes_rows_columns_and_keeps_k_zero_before_k_one ... ok
+test floating::bfloat16::tests::multiply_parity_and_every_index_use_only_selected_bfloat_lanes ... ok
+test floating::bfloat16::tests::multiply_status_union_and_ah_suppression_preserve_complete_state ... ok
+test floating::bfloat16::tests::narrowing_aliases_preserve_the_correct_half_and_union_fresh_status ... ok
+test floating::bfloat16::tests::original_accumulators_and_repeated_indexed_sources_survive_all_alias_roles ... ok
+test floating::bfloat16::tests::scalar_conversion_merges_above_bit15_from_original_destination_and_aliases_source ... ok
+test floating::comparison::tests::executed_comparisons_decline_enabled_exceptions_before_any_state_change ... ok
+test floating::comparison::tests::false_conditional_comparisons_bypass_all_enables_and_commit_only_fallback ... ok
+test floating::comparison::tests::flags_use_v31_or_zero_and_signal_quiet_nans_only_when_requested ... ok
+test floating::comparison::tests::scalar_predicates_merge_original_right_but_zero_forms_clear_all_other_bits ... ok
+test floating::comparison::tests::vector_predicates_snapshot_aliases_union_status_and_ignore_inactive_lanes ... ok
+test floating::complex::tests::every_alias_role_uses_old_accumulators_and_repeated_indexed_source_pairs ... ok
+test floating::complex::tests::every_enable_refuses_all_families_without_changing_any_state_byte ... ok
+test floating::complex::tests::indexed_layouts_select_whole_original_pairs_including_q0_and_v31 ... ok
+test floating::complex::tests::register_shapes_ignore_unselected_components ... ok
+test floating::complex::tests::rotated_nan_signs_and_later_inexact_lanes_union_status_under_both_ah_modes ... ok
+test floating::estimate::tests::ah0_enable_refusal_preserves_the_complete_pre_instruction_state ... ok
+test floating::estimate::tests::ah1_accepts_kept_enables_and_preserves_every_existing_status_bit ... ok
+test floating::estimate::tests::q0_never_evaluates_poisoned_inactive_lanes ... ok
+test floating::estimate::tests::scalar_nep_merges_old_destination_for_all_floating_kinds_and_aliases ... ok
+test floating::estimate::tests::unsigned_estimates_ignore_all_controls_and_preserve_fpsr ... ok
+test floating::estimate::tests::vector_active_zero_and_snan_lanes_commit_one_sticky_status_union ... ok
+test floating::extrema_scale::tests::absolute_extrema_ignore_flush_keep_signed_nan_and_snapshot_aliases ... ok
+test floating::extrema_scale::tests::enabled_exception_refusal_preserves_complete_state_for_all_six_forms ... ok
+test floating::extrema_scale::tests::scale_alias_signed_integer_and_upper_clear_preserve_other_state ... ok
+test floating::minmax::tests::enabled_exceptions_decline_all_shapes_before_any_register_or_status_commit ... ok
+test floating::minmax::tests::native::exceptional_active_lanes_and_enables_exit_before_any_effect ... ALPHA013 translated MXCSR requested=0xe07f effective=0xffff
+ok
+test floating::minmax::tests::native::signed_zero_normal_and_infinite_selection_match_full_helper_state ... ALPHA013 translated MXCSR requested=0x0000 effective=0x1f80
+ALPHA013 translated MXCSR requested=0x6040 effective=0x7fc0
+ok
+test floating::minmax::tests::number_reductions_use_balanced_tree_and_preserve_intermediate_invalid_status ... ok
+test floating::minmax::tests::pairwise_scalar_consumes_only_first_two_lanes_and_clears_other_destination_bits ... ok
+test floating::minmax::tests::reduction_unions_flushing_denormal_and_nan_status_from_different_children ... ok
+test floating::minmax::tests::scalar_binary_snapshots_aliases_and_merges_original_left_under_nep ... ok
+test floating::minmax::tests::vector_pairwise_orders_each_source_half_and_ignores_inactive_nan_lanes ... ok
+test floating::refinement::tests::ah0_refuses_and_ah1_accepts_each_kept_enable_without_status_loss ... ok
+test floating::refinement::tests::exact_cancellation_obeys_effective_rounding_and_source_merge ... ok
+test floating::refinement::tests::half_fz16_is_independent_of_ah_for_zero_times_infinity_special_case ... ok
+test floating::refinement::tests::mixed_vector_lanes_preserve_nan_negation_and_commit_fresh_status_once ... ok
+test floating::refinement::tests::scalar_nep_uses_original_left_source_for_every_alias_role ... ok
+test floating::refinement::tests::sd_input_flush_status_remains_separate_from_refinement_arithmetic ... ok
+test floating::refinement::tests::tiny_half_outputs_flush_without_losing_prior_status_or_ah_suppression ... ok
+test floating::refinement::tests::vector_special_cases_ignore_inactive_nan_poison_and_clear_q0_upper_half ... ok
+test floating::rounding::tests::bounded_vector_keeps_valid_lane_inexact_when_other_lanes_are_invalid ... ok
+test floating::rounding::tests::current_rounding_reads_live_fpcr_and_distinguishes_requested_inexact_status ... ok
+test floating::rounding::tests::enabled_exceptions_decline_every_operation_without_any_state_mutation ... ok
+test floating::rounding::tests::scalar_merging_uses_old_destination_for_distinct_and_aliased_sources ... ok
+test floating::rounding::tests::vectors_union_exact_status_preserve_zero_signs_and_ignore_inactive_nan_lanes ... ok
+test floating::scalable::arithmetic::tests::empty_number_reductions_return_default_nan_identity ... ok
+test floating::scalable::arithmetic::tests::inactive_complex_component_cannot_raise_invalid ... ok
+test floating::scalable::arithmetic::tests::inactive_numeric_lanes_never_refuse_controls_or_change_status ... ok
+test floating::scalable::arithmetic::tests::indexed_destination_alias_uses_original_segment_sources ... ok
+test floating::scalable::arithmetic::tests::pairwise_predicates_select_output_not_input_lanes ... ok
+test floating::scalable::arithmetic::tests::quad_base_preserves_raw_nan_then_v_write_clears_upper_z ... ok
+test floating::scalable::arithmetic::tests::reciprocal_precision_requires_the_bound_feature_single_width_and_ah ... ok
+test floating::scalable::arithmetic::tests::streaming_enables_accumulate_but_full_a64_refuses_before_effects ... ok
+test floating::scalable::bfloat16::tests::clamp_and_subtract_read_the_destination_first ... ok
+test floating::scalable::bfloat16::tests::classic_dot_ignores_raw_ebf_and_preserves_status_with_all_aliases ... ok
+test floating::scalable::bfloat16::tests::enhanced_dot_requires_both_feature_availability_and_control_selection ... ok
+test floating::scalable::bfloat16::tests::inactive_lanes_skip_numeric_controls_and_status ... ok
+test floating::scalable::bfloat16::tests::indexed_destination_alias_snapshots_each_original_segment ... ok
+test floating::scalable::bfloat16::tests::invalid_shape_or_index_and_nonstreaming_state_fail_without_effects ... ok
+test floating::scalable::bfloat16::tests::widening_ah_suppression_differs_from_nonwidening_arithmetic ... ok
+test floating::scalable::bfloat16::tests::widening_parity_reads_original_destructive_accumulator ... ok
+test floating::scalable::comparison::tests::active_status_is_sticky_and_raw_controls_remain ... ok
+test floating::scalable::comparison::tests::fa64_enable_refuses_without_any_effect_but_inactive_does_not ... ok
+test floating::scalable::comparison::tests::predicate_alias_and_nonleading_bits_preserve_all_other_banks ... ok
+test floating::scalable::conversion::tests::aliased_signed_narrowing_extends_slots_and_preserves_inactive_input ... ok
+test floating::scalable::conversion::tests::bfloat_ah_top_alias_uses_nearest_even_and_suppresses_kept_enables ... ok
+test floating::scalable::conversion::tests::central_controls_preserve_raw_storage_refuse_active_and_skip_inactive ... ok
+test floating::scalable::conversion::tests::core_saturation_and_nan_status_accumulate_with_other_inexact_lanes ... ok
+test floating::scalable::conversion::tests::half_top_source_ignores_low_nan_and_ieee_controls_preserve_raw_fpcr ... ok
+test floating::scalable::conversion::tests::odd_top_narrowing_jams_only_inexact_lane_and_preserves_low_source_bits ... ok
+test floating::scalable::conversion::tests::signed_x_to_single_rounds_once_and_zero_fills_each_wide_slot ... ok
+test floating::scalable::conversion::tests::unallocated_integer_h_sd_and_invalid_predicate_leave_state_unchanged ... ok
+test floating::scalable::conversion::tests::widening_uses_low_single_and_ignores_nan_in_high_source_half ... ok
+test floating::scalable::dot::tests::dot_keeps_both_roundings_and_sticky_status_at_every_length ... ok
+test floating::scalable::dot::tests::indexed_widening_repeats_the_selected_source_in_each_segment ... ok
+test floating::scalable::dot::tests::kept_full_a64_enables_refuse_before_any_destination_or_status_commit ... ok
+test floating::scalable::faminmax::tests::active_nan_is_sticky_and_fa64_enabled_controls_roll_back ... ok
+test floating::scalable::faminmax::tests::complete_banks_aliases_inactive_poison_flush_controls_and_status ... ok
+test floating::scalable::fp8::tests::every_layout_snapshots_aliases_and_preserves_unrelated_complete_state ... ok
+test floating::scalable::fp8::tests::kept_exception_enables_refuse_before_any_architectural_write ... ok
+test floating::scalable::rounding::tests::active_nan_and_fractional_lanes_contribute_independent_sticky_status ... ok
+test floating::scalable::rounding::tests::active_subnormal_controls_preserve_zero_sign_and_exact_status ... ok
+test floating::scalable::rounding::tests::all_inactive_does_not_invoke_numerical_control_checks ... ok
+test floating::scalable::rounding::tests::all_operations_merge_inactive_nan_poison_and_preserve_whole_state ... ok
+test floating::scalable::rounding::tests::current_modes_handle_signed_ties_and_only_exact_reports_inexact ... ok
+test floating::scalable::rounding::tests::default_nan_follows_ah_sign_without_changing_raw_controls ... ok
+test floating::scalable::rounding::tests::fa64_enabled_controls_decline_before_commit_even_for_exact_zero ... ok
+test floating::scalable::rounding::tests::invalid_operands_decline_without_mutating_any_bank ... ok
+test floating::scalable::rounding::tests::ordinary_streaming_masks_enables_without_normalizing_raw_fpcr ... ok
+test floating::scalable::sme_extrema_scale::tests::extrema_ignore_flush_and_keep_sticky_status ... ok
+test floating::scalable::sme_extrema_scale::tests::failures_are_transactional_and_streaming_exception_enables_are_effective ... ok
+test floating::scalable::sme_extrema_scale::tests::scale_broadcast_alias_reads_original_register_at_every_length_and_width ... ok
+test floating::scalable::sme_extrema_scale::tests::scale_group_signed_factors_accumulate_rounding_status ... ok
+test floating::scalable::sme_fp8_conversion::tests::narrowing_quartet_alias_and_interleave_preserve_original_four_sources ... ok
+test floating::scalable::sme_fp8_conversion::tests::unsupported_controls_mode_and_forged_groups_have_no_effects ... ok
+test floating::scalable::sme_fp8_conversion::tests::widening_aliases_snapshot_inputs_for_both_group_orders_at_all_lengths ... ok
+test floating::scalable::sme_fp8_matrix::tests::every_vector_layout_preserves_unselected_rows_and_raw_state ... ok
+test floating::scalable::sme_fp8_matrix::tests::inactive_outer_cells_preserve_signaling_nan_without_classifying ... ok
+test floating::scalable::sme_fp8_matrix::tests::malformed_sources_fail_without_committing_and_release_scratch ... ok
+test floating::scalable::sme_fp8_matrix::tests::vertical_pairs_cross_source_registers_and_select_bottom_or_top ... ok
+test floating::scalable::sme_matrix::tests::failure_after_first_row_evaluation_does_not_commit_any_za_bytes ... ok
+test floating::scalable::sme_matrix::tests::immutable_ebf_availability_selects_distinct_dot_rounding_without_status ... ok
+test floating::scalable::sme_matrix::tests::outer_dot_bfloat_negation_ignores_ah_but_half_preserves_nan_sign ... ok
+test floating::scalable::sme_matrix::tests::outer_fused_result_is_staged_without_touching_guest_banks ... ok
+test floating::scalable::sme_matrix::tests::outer_subtraction_keeps_masked_zero_positive ... ok
+test floating::scalable::sme_matrix::tests::staging_initializes_every_borrowed_byte_and_rejects_wrong_slice_size ... ok
+test floating::scalable::sme_matrix::tests::za_numeric_helpers_preserve_raw_controls_status_and_unrelated_state ... ok
+test floating::scalable::sme_vector::tests::broadcast_alias_keeps_original_signaling_nan_priority_for_entire_group ... ok
+test floating::scalable::sme_vector::tests::narrowing_alias_uses_distinct_consecutive_and_interleaved_placements ... ok
+test floating::scalable::sme_vector::tests::streaming_enable_mask_preserves_storage_and_full_a64_refusal_preserves_outputs ... ok
+test floating::scalable::tests::controls_preserve_raw_storage_and_select_feature_availability ... ok
+test floating::scalable::tests::sme_vector::all_fifty_eight_minimal_features_admit_both_za_states_at_every_length ... ok
+test floating::scalable::tests::sme_vector::current_owned_state_mismatches_fail_before_any_effect ... ok
+test floating::scalable::tests::sme_vector::forged_descriptors_fail_the_same_source_redecode ... ok
+test floating::scalable::tests::sme_vector::full_a64_requires_its_declared_architectural_feature ... ok
+test floating::scalable::tests::sme_vector::kept_full_a64_trap_enables_fail_transactionally ... ok
+test floating::scalable::tests::sme_vector::missing_features_and_nonstreaming_decline_without_inference ... ok
+test floating::sqrt::tests::kept_enables_refuse_before_any_lane_or_status_commit ... ok
+test floating::sqrt::tests::live_rounding_and_significand_carry_work_in_every_arrangement ... ok
+test floating::sqrt::tests::positive_and_negative_denormals_take_distinct_ah_status_paths ... ok
+test floating::sqrt::tests::q0_ignores_upper_poison_and_preserves_active_negative_zero ... ok
+test floating::sqrt::tests::scalar_nep_merges_original_destination_across_aliases_and_v31 ... ok
+test floating::sqrt::tests::vector_nan_invalid_and_inexact_lanes_commit_one_sticky_union ... ok
+test floating::tests::changed_native::flag_comparisons_match_completion ... ok
+test floating::tests::changed_native::half_conversions_match_completion ... ok
+test floating::tests::changed_native::scalar_predicate_comparisons_match_completion ... ok
+test floating::tests::changed_native::vector_register_and_zero_comparisons_match_completion ... ok
+test floating::tests::exception_bits_are_sticky_and_other_state_survives ... ok
+test floating::tests::fused_exception_union_is_sticky_and_committed_with_all_lanes ... ok
+test floating::tests::fused_lanes_snapshot_the_accumulator ... ok
+test floating::tests::fused_native::half_fma_all_normal_exponents_and_exact_span_edges ... ok
+test floating::tests::fused_native::half_fma_forms_aliases_rounding_controls_and_host_environment ... ALPHA013 translated MXCSR requested=0x0000 effective=0x1f80
+ALPHA013 translated MXCSR requested=0x8040 effective=0x9fc0
+ok
+test floating::tests::fused_native::half_fma_last_lane_rollback_and_enabled_exceptions_preserve_state ... ok
+test floating::tests::fused_native::half_fma_signed_random_lanes_and_controls_match_exact_integer_rounding ... ok
+test floating::tests::general_integer_inputs_mask_w_sources_and_read_zero_without_touching_sp ... ok
+test floating::tests::general_integer_results_zero_extend_w_and_discard_zr_with_sticky_status ... ok
+test floating::tests::half_conversion_native::complementary_half_widening_preserves_each_instruction_boundary ... ok
+test floating::tests::half_conversion_native::half_conversions_match_completion_on_each_host_recipe ... x86_64-baseline inline=1063
+ok
+test floating::tests::half_conversion_native::half_widening_keeps_all_finite_lanes_native_on_sse2 ... ok
+test floating::tests::indexed_fused_does_not_evaluate_unselected_signaling_nan_lanes ... ok
+test floating::tests::indexed_fused_reads_high_source_lanes_before_aliased_destination_commits ... ok
+test floating::tests::integer_rounding_selection_and_vector_status_union_are_preserved ... ok
+test floating::tests::javascript_conversion_commits_w_destination_exact_flags_and_sticky_status ... ok
+test floating::tests::narrowing_places_result_in_requested_half_and_preserves_only_upper_form_low_half ... ok
+test floating::tests::narrowing_unions_status_and_odd_rounding_keeps_a_low_significand_bit ... ok
+test floating::tests::operation_selection_forwards_subtract_multiply_and_divide ... ok
+test floating::tests::scalar_add_merges_original_left_and_handles_every_alias_role ... ok
+test floating::tests::scalar_fused_merges_addend_and_snapshots_all_four_register_roles ... ok
+test floating::tests::scalar_precision_merges_old_destination_for_every_format_pair_and_alias ... ok
+test floating::tests::simd_integer_conversions_snapshot_aliases_respect_shape_and_forward_scaling ... ok
+test floating::tests::traps::a_trap_sets_only_the_raised_exceptions_whose_enables_are_clear ... ok
+test floating::tests::traps::an_enabled_exception_traps_without_writing_its_destination ... ok
+test floating::tests::traps::an_exception_whose_enable_is_clear_accumulates_beside_other_enables ... ok
+test floating::tests::traps::clear_enables_keep_the_untrapped_completion ... ok
+test floating::tests::traps::enabled_traps_leave_an_exact_instruction_unchanged ... ok
+test floating::tests::unsupported_controls_leave_complete_state_unchanged ... ok
+test floating::tests::unsupported_conversion_controls_preserve_every_register_flags_and_status ... ok
+test floating::tests::unsupported_fused_controls_preserve_the_complete_state ... ok
+test floating::tests::unsupported_vector_controls_preserve_all_sources_destination_and_status ... ok
+test floating::tests::vector_exception_union_is_committed_with_the_complete_result ... ok
+test floating::tests::vector_lanes_snapshot_aliases ... ok
+test floating::tests::vector_self_comparisons_accept_zeros_and_infinities_without_fp_status ... ok
+test floating::tests::widening_does_not_evaluate_the_unselected_source_half ... ok
+test floating::tests::widening_selects_source_half_before_aliasing_and_fills_all_destination_lanes ... ok
+test floating::widening::tests::aliased_accumulator_and_half_sources_are_snapshotted_before_any_lane_write ... ok
+test floating::widening::tests::both_source_parts_follow_active_width_with_distinct_exact_lane_results ... ok
+test floating::widening::tests::every_kept_enable_refuses_both_ah_modes_without_any_state_mutation ... ok
+test floating::widening::tests::indexed_right_alias_preserves_high_lane_until_every_q0_output_is_complete ... ok
+test floating::widening::tests::indexed_selection_reads_all_eight_half_lanes_and_ignores_source_poison ... ok
+test floating::widening::tests::mixed_lanes_commit_exceptions_once ... ok
+
+test result: ok. 182 passed; 0 failed; 0 ignored; 0 measured; 1762 filtered out; finished in 25.37s
+

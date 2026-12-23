@@ -1,0 +1,129 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (/Users/REDACTED/DragonHub/DragonSilicon-Alpha013-Mac-hrekqljm/cargo-target/x86_64-apple-darwin/debug/deps/stela_engine-684e6a30d9d8b181)
+
+running 9 tests
+test system::process_memory::scalable::tests::checked_callback_and_inactive_sp_faults_reset_next_entry ... ok
+test system::process_memory::scalable::tests::checked_entry_owns_source_and_executes_same_snapshot_domain ... 
+thread 'system::process_memory::scalable::tests::checked_entry_owns_source_and_executes_same_snapshot_domain' (63072) panicked at crates/stela-engine/src/system/process_memory/scalable/tests.rs:363:13:
+host lacks required native test recipe
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/std/src/panicking.rs:679:5
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/panicking.rs:80:14
+   2: build
+             at ./src/system/process_memory/scalable/tests.rs:363:13
+   3: checked_entry_owns_source_and_executes_same_snapshot_domain
+             at ./src/system/process_memory/scalable/tests.rs:687:21
+   4: {closure#0}
+             at ./src/system/process_memory/scalable/tests.rs:681:65
+   5: call_once<stela_engine::system::process_memory::scalable::tests::checked_entry_owns_source_and_executes_same_snapshot_domain::{closure_env#0}, ()>
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ops/function.rs:250:5
+   6: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+FAILED
+test system::process_memory::scalable::tests::checked_q16_translation_permission_order_and_prefix ... 
+thread 'system::process_memory::scalable::tests::checked_q16_translation_permission_order_and_prefix' (63073) panicked at crates/stela-engine/src/system/process_memory/scalable/tests.rs:363:13:
+host lacks required native test recipe
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/std/src/panicking.rs:679:5
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/panicking.rs:80:14
+   2: build
+             at ./src/system/process_memory/scalable/tests.rs:363:13
+   3: new
+             at ./src/system/process_memory/scalable/tests.rs:318:13
+   4: checked_q16_translation_permission_order_and_prefix
+             at ./src/system/process_memory/scalable/tests.rs:1013:17
+   5: {closure#0}
+             at ./src/system/process_memory/scalable/tests.rs:997:57
+   6: call_once<stela_engine::system::process_memory::scalable::tests::checked_q16_translation_permission_order_and_prefix::{closure_env#0}, ()>
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ops/function.rs:250:5
+   7: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+FAILED
+test system::process_memory::scalable::tests::distinct_snapshot_and_wrong_domain_decline_before_prefix ... ok
+test system::process_memory::scalable::tests::helper_za_sp_and_feature_failures_precede_prefix ... 
+thread 'system::process_memory::scalable::tests::helper_za_sp_and_feature_failures_precede_prefix' (63075) panicked at crates/stela-engine/src/system/process_memory/scalable/tests.rs:363:13:
+host lacks required native test recipe
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/std/src/panicking.rs:679:5
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/panicking.rs:80:14
+   2: build
+             at ./src/system/process_memory/scalable/tests.rs:363:13
+   3: new
+             at ./src/system/process_memory/scalable/tests.rs:318:13
+   4: helper_za_sp_and_feature_failures_precede_prefix
+             at ./src/system/process_memory/scalable/tests.rs:908:21
+   5: {closure#0}
+             at ./src/system/process_memory/scalable/tests.rs:903:54
+   6: call_once<stela_engine::system::process_memory::scalable::tests::helper_za_sp_and_feature_failures_precede_prefix::{closure_env#0}, ()>
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ops/function.rs:250:5
+   7: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+FAILED
+test system::process_memory::scalable::tests::q16_native_aligned_residue8_and_other_residues ... 
+thread 'system::process_memory::scalable::tests::q16_native_aligned_residue8_and_other_residues' (63076) panicked at crates/stela-engine/src/system/process_memory/scalable/tests.rs:363:13:
+host lacks required native test recipe
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/std/src/panicking.rs:679:5
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/panicking.rs:80:14
+   2: build
+             at ./src/system/process_memory/scalable/tests.rs:363:13
+   3: new
+             at ./src/system/process_memory/scalable/tests.rs:318:13
+   4: q16_native_aligned_residue8_and_other_residues
+             at ./src/system/process_memory/scalable/tests.rs:974:25
+   5: {closure#0}
+             at ./src/system/process_memory/scalable/tests.rs:971:52
+   6: call_once<stela_engine::system::process_memory::scalable::tests::q16_native_aligned_residue8_and_other_residues::{closure_env#0}, ()>
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ops/function.rs:250:5
+   7: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+FAILED
+test system::process_memory::scalable::tests::retained::kept_owner_rechecks_state_before_each_native_call ... ok
+test system::process_memory::scalable::tests::same_domain_observation_excludes_scalable_entry_until_released ... ok
+test system::process_memory::scalable::tests::source_sca_and_lse2_requirements_decline_before_prefix ... 
+thread 'system::process_memory::scalable::tests::source_sca_and_lse2_requirements_decline_before_prefix' (63079) panicked at crates/stela-engine/src/system/process_memory/scalable/tests.rs:363:13:
+host lacks required native test recipe
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/std/src/panicking.rs:679:5
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/panicking.rs:80:14
+   2: build
+             at ./src/system/process_memory/scalable/tests.rs:363:13
+   3: new
+             at ./src/system/process_memory/scalable/tests.rs:318:13
+   4: source_sca_and_lse2_requirements_decline_before_prefix
+             at ./src/system/process_memory/scalable/tests.rs:890:21
+   5: {closure#0}
+             at ./src/system/process_memory/scalable/tests.rs:861:60
+   6: call_once<stela_engine::system::process_memory::scalable::tests::source_sca_and_lse2_requirements_decline_before_prefix::{closure_env#0}, ()>
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ops/function.rs:250:5
+   7: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+FAILED
+
+failures:
+
+failures:
+    system::process_memory::scalable::tests::checked_entry_owns_source_and_executes_same_snapshot_domain
+    system::process_memory::scalable::tests::checked_q16_translation_permission_order_and_prefix
+    system::process_memory::scalable::tests::helper_za_sp_and_feature_failures_precede_prefix
+    system::process_memory::scalable::tests::q16_native_aligned_residue8_and_other_residues
+    system::process_memory::scalable::tests::source_sca_and_lse2_requirements_decline_before_prefix
+
+test result: FAILED. 4 passed; 5 failed; 0 ignored; 0 measured; 1935 filtered out; finished in 0.07s
+
+error: test failed, to rerun pass `-p stela-engine --lib`

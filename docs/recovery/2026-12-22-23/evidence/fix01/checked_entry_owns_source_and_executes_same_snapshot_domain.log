@@ -1,0 +1,39 @@
+   Compiling stela-engine v0.5.0 (/Users/REDACTED/DragonHub/DragonSilicon-Alpha013-Mac-hrekqljm/source/crates/stela-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 15.03s
+     Running unittests src/lib.rs (/Users/REDACTED/DragonHub/DragonSilicon-Alpha013-Mac-hrekqljm/cargo-target/x86_64-apple-darwin/debug/deps/stela_engine-684e6a30d9d8b181)
+
+running 1 test
+test system::process_memory::scalable::tests::checked_entry_owns_source_and_executes_same_snapshot_domain ... ALPHA013 NATIVE_RECIPE words=[d28000e3, a5e0a0a1, d65f03c0] target=x86_64-baseline+ssse3+sse4.1+sse4.2+pclmulqdq+popcnt+aes+cx8+cx16+line-atomic
+
+thread 'system::process_memory::scalable::tests::checked_entry_owns_source_and_executes_same_snapshot_domain' (72045) panicked at crates/stela-engine/src/system/process_memory/scalable/tests.rs:760:9:
+assertion `left == right` failed
+  left: EntryDeclined(Unsupported)
+ right: Returned
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/std/src/panicking.rs:679:5
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/panicking.rs:80:14
+   2: core::panicking::assert_failed_inner
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/panicking.rs:452:17
+   3: assert_failed<stela_engine::scalable::leaf::ScalableLeafExit, stela_engine::scalable::leaf::ScalableLeafExit>
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/panicking.rs:407:5
+   4: checked_entry_owns_source_and_executes_same_snapshot_domain
+             at ./src/system/process_memory/scalable/tests.rs:760:9
+   5: {closure#0}
+             at ./src/system/process_memory/scalable/tests.rs:724:65
+   6: call_once<stela_engine::system::process_memory::scalable::tests::checked_entry_owns_source_and_executes_same_snapshot_domain::{closure_env#0}, ()>
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ops/function.rs:250:5
+   7: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+FAILED
+
+failures:
+
+failures:
+    system::process_memory::scalable::tests::checked_entry_owns_source_and_executes_same_snapshot_domain
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1943 filtered out; finished in 0.06s
+
+error: test failed, to rerun pass `-p stela-engine --lib`

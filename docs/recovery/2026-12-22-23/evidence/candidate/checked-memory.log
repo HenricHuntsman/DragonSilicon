@@ -1,0 +1,29 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.17s
+     Running unittests src/lib.rs (/Users/REDACTED/DragonHub/DragonSilicon-Alpha013-Mac-hrekqljm/cargo-target/x86_64-apple-darwin/debug/deps/stela_engine-684e6a30d9d8b181)
+
+running 22 tests
+test execution::checked_memory::tests::benchmark_native_llsc_serialized_and_parallel ... ignored, manual: opt-in
+test execution::checked_memory::tests::benchmark_native_lse_serialized_and_parallel ... ignored, manual: opt-in
+test execution::checked_memory::tests::checked_low128_literal_entry_requires_context_and_preserves_full_fault_state ... ok
+test execution::checked_memory::tests::checked_low128_structure_entry_preserves_ordered_fault_prefix_and_writeback ... ok
+test execution::checked_memory::tests::checked_prefetch_has_no_effect_on_bad_addresses ... ok
+test execution::checked_memory::tests::competing_native_llsc_workers_commit_every_increment_without_a_process_lock ... ok
+test execution::checked_memory::tests::concurrent_native_casp_publication_is_atomic_to_ordinary_pair_readers ... ok
+test execution::checked_memory::tests::concurrent_native_lse_and_llsc_share_alias_reservations_without_a_process_lock ... ok
+test execution::checked_memory::tests::foreign_memory_or_pe_and_wrong_execution_mode_decline_before_native_effects ... ok
+test execution::checked_memory::tests::native_checked_literals_preserve_all_state_memory_and_precise_fault_prefix ... ok
+test execution::checked_memory::tests::native_fault_keeps_prior_effects_and_exact_source_without_later_effects ... ok
+test execution::checked_memory::tests::native_lse_failed_cas_and_host_publication_never_lose_or_tear_a_shared_write ... ok
+test execution::checked_memory::tests::native_ordered_release_acquire_publishes_ordinary_data_across_host_workers ... ok
+test execution::checked_memory::tests::native_ordered_source_features_sign_extension_and_raw_control_refusals_are_exact ... ok
+test execution::checked_memory::tests::native_ordinary_alias_writes_invalidate_reservations_even_after_aba ... ok
+test execution::checked_memory::tests::native_shared_atomic_fault_direction_prefix_and_failed_cas_invalidation_are_precise ... ok
+test execution::checked_memory::tests::native_shared_cas_and_casp_commit_old_registers_only_after_complete_success ... ok
+test execution::checked_memory::tests::native_shared_scalar_lse_matrix_preserves_complete_state_and_neighbors ... ok
+test execution::checked_memory::tests::native_shared_sp_fault_precedes_data_alignment_and_preserves_all_effects ... ok
+test execution::checked_memory::tests::old_context_versions_refuse_without_effects ... ok
+test execution::checked_memory::tests::same_value_writers_invalidate_alias_exclusives ... ok
+test execution::checked_memory::tests::source_profile_identity_and_existing_typed_class_refusals_are_preserved ... ok
+
+test result: ok. 20 passed; 0 failed; 2 ignored; 0 measured; 1922 filtered out; finished in 0.87s
+

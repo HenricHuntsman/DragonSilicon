@@ -1,0 +1,9 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (/Users/REDACTED/DragonHub/DragonSilicon-Alpha013-Mac-hrekqljm/cargo-target/x86_64-apple-darwin/debug/deps/stela_engine-684e6a30d9d8b181)
+
+running 1 test
+test system::process_memory::scalable::tests::helper_za_sp_and_feature_failures_precede_prefix ... ALPHA013 NATIVE_NOT_EXECUTED words=[d28000e3, e1c000a0, d65f03c0] required=x86_64-baseline+atomic-load16 actual=x86_64-baseline+ssse3+sse4.1+sse4.2+pclmulqdq+popcnt+aes+cx8+cx16+line-atomic reason=typed-host-refusal; modeled_compile=pass
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1943 filtered out; finished in 0.00s
+

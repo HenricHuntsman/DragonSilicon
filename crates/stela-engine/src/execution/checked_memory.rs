@@ -18,10 +18,10 @@ use crate::{
 };
 use std::{marker::PhantomData, rc::Rc};
 use stela_compiler::{
-    GuestAddress, Lifter, TargetCpu,
     aarch64::{Decoder, Operation},
     block::{BlockExit, BlockProfile, CheckedMemoryProfile, CompilationPlan},
-    context::{ExecutionContext, memory::MemoryRequirements},
+    context::{memory::MemoryRequirements, ExecutionContext},
+    GuestAddress, Lifter, TargetCpu,
 };
 use stela_contracts::{refuse, require};
 
@@ -201,6 +201,26 @@ impl CheckedMemoryBlock {
 
     pub fn identity(&self) -> &Identity {
         &self.identity
+    }
+
+    /// True when this body requires a host capability that the bound target
+    /// does not report, so native entry would be refused before execution.
+    /// Hosts lacking atomic-load16 or CX16 cannot natively run unaligned
+    /// multi-byte accesses or 16-byte atomics; this lets tests verify the
+    /// clean-refusal path instead of forcing unsupported capabilities.
+    pub fn requires_unsupported_host_cap(&self) -> bool {
+        use stela_compiler::context::memory::host_caps;
+        if self.requirements.required_host_caps & host_caps::ATOMIC_LOAD16 != 0
+            && !self.identity.target.supports(TargetCpu::AtomicLoad16)
+        {
+            return true;
+        }
+        if self.requirements.required_host_caps & host_caps::CX16 != 0
+            && !self.identity.target.supports(TargetCpu::Cx16)
+        {
+            return true;
+        }
+        false
     }
 
     /// Enter with the existing typed CPU permission. Its controls, PE event

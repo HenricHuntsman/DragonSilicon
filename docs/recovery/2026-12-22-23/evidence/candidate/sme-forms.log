@@ -1,0 +1,31 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (/Users/REDACTED/DragonHub/DragonSilicon-Alpha013-Mac-hrekqljm/cargo-target/x86_64-apple-darwin/debug/deps/stela_engine-684e6a30d9d8b181)
+
+running 1 test
+test machine::engine::scalable::tests::every_sve_and_sme_form_of_the_sme_chips_runs_or_is_undefined ... 
+thread 'machine::engine::scalable::tests::every_sve_and_sme_form_of_the_sme_chips_runs_or_is_undefined' (63099) panicked at crates/stela-engine/src/machine/engine/scalable/tests.rs:332:17:
+AppleM4 streaming true: 0xa140a000 under 0xfff0e00c: SME memory requires host capability x86_64-baseline+atomic-load16, available target x86_64-baseline+ssse3+sse4.1+sse4.2+pclmulqdq+popcnt+aes+cx8+cx16+line-atomic at 0x800000000 (0xa14aadb1)
+stack backtrace:
+   0: __rustc::rust_begin_unwind
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/std/src/panicking.rs:679:5
+   1: core::panicking::panic_fmt
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/panicking.rs:80:14
+   2: every_sve_and_sme_form_of_the_sme_chips_runs_or_is_undefined
+             at ./src/machine/engine/scalable/tests.rs:332:17
+   3: {closure#0}
+             at ./src/machine/engine/scalable/tests.rs:263:66
+   4: call_once<stela_engine::machine::engine::scalable::tests::every_sve_and_sme_form_of_the_sme_chips_runs_or_is_undefined::{closure_env#0}, ()>
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ops/function.rs:250:5
+   5: <fn() -> core::result::Result<(), alloc::string::String> as core::ops::function::FnOnce<()>>::call_once
+             at /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/core/src/ops/function.rs:250:5
+note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose backtrace.
+FAILED
+
+failures:
+
+failures:
+    machine::engine::scalable::tests::every_sve_and_sme_form_of_the_sme_chips_runs_or_is_undefined
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1943 filtered out; finished in 2.39s
+
+error: test failed, to rerun pass `-p stela-engine --lib`

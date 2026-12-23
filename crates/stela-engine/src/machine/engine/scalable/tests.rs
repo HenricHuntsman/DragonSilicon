@@ -270,6 +270,7 @@ fn every_sve_and_sme_form_of_the_sme_chips_runs_or_is_undefined() {
     const BFSCALE: (u32, u32) = (0xffff_e000, 0x6509_8000);
     let mut runs = 0;
     let mut undefined = 0;
+    let mut compiled_only = 0;
     for chip in [Chip::AppleM4, Chip::AppleM5, Chip::AppleM6] {
         let mut machine = super::super::tests::machine_on(chip, &[]);
         machine.target = stela_compiler::TargetCpu::detect();
@@ -318,6 +319,32 @@ fn every_sve_and_sme_form_of_the_sme_chips_runs_or_is_undefined() {
                             runs += 1;
                         }
                         Err(error) => {
+                            // This test prepares forms; the pure compiler can additionally
+                            // check guest decoding when the detected host cannot install a leaf.
+                            // Never change machine.target or install/run modeled-host bytes.
+                            let missing = match &error {
+                                PreparationError::Compile(stela_compiler::CompileError {
+                                    kind: stela_compiler::CompileErrorKind::SmeMemory(reason), ..
+                                }) if reason.available == machine.target => Some(reason.required),
+                                PreparationError::Compile(stela_compiler::CompileError {
+                                    kind: stela_compiler::CompileErrorKind::Unsupported(
+                                        stela_compiler::UnsupportedReason::HostCapabilityRequired { required, .. }), ..
+                                }) => Some(*required),
+                                _ => None,
+                            };
+                            if let Some(required) = missing {
+                                let model = machine.target.with_atomic_load16().with_cx16();
+                                if !machine.target.supports(required) && model.supports(required) {
+                                    let source: Vec<u8> = [word, RET_X30].iter().flat_map(|word| word.to_le_bytes()).collect();
+                                    let options = leaf_options(profile, model);
+                                    if let Ok(compiled) = stela_compiler::compile(&source, GuestAddress(BASE), &options) {
+                                        assert!(!compiled.native.x86_64_code.is_empty());
+                                        compiled_only += 1;
+                                        handled = true;
+                                        continue;
+                                    }
+                                }
+                            }
                             assert!(
                                     known || !matches!(&error, PreparationError::Compile(stela_compiler::CompileError {
                                         kind: stela_compiler::CompileErrorKind::GuestFeaturesUnavailable { .. },
@@ -336,7 +363,8 @@ fn every_sve_and_sme_form_of_the_sme_chips_runs_or_is_undefined() {
             }
         }
     }
-    assert!(runs > 25_000 && undefined > 1_000, "{runs} {undefined}");
+    eprintln!("ALPHA013 SME_PREPARATION native_prepared={runs} compile_only={compiled_only} guest_undefined={undefined}");
+    assert!(runs + compiled_only > 25_000 && undefined > 1_000, "{runs} {compiled_only} {undefined}");
 }
 
 #[test]

@@ -1,0 +1,6 @@
+Historical saved terminal-output excerpt, not a new test.
+Origin: session-ses_d644(2).md; SHA256 b101d1fa39751f7673abf978379ff6daad7dab1b2d23383ecca37591442e7e13
+Targeted and final full-engine result lines (duplicate lines omitted):
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1943 filtered out; finished in 0.01s
+test system::process_memory::scalable::tests::checked_entry_owns_source_and_executes_same_snapshot_domain ... ok
+test result: ok. 1916 passed; 0 failed; 28 ignored; 0 measured; 0 filtered out; finished in 270.34s

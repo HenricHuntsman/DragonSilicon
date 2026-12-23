@@ -1,0 +1,5 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s
+     Running unittests src/lib.rs (/Users/REDACTED/DragonHub/Alpha014-cargo-target/x86_64-apple-darwin/debug/deps/stela_compiler-73d77e4389776056)
+
+running 1 test
+test x86_64::simd::fast_conversion_tests::environment_free_float_to_integer_matches_the_reference has been running for over 60 seconds

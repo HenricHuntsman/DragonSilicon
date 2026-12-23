@@ -1,0 +1,310 @@
+[
+  {
+    "path": "crates/stela-engine/src/blocks/aot.rs",
+    "base_sha": "4395987522a055dcaa3c82b2b921245ba121208b",
+    "sha": "291690b36e387eea031f9d7a277b7fa9a75a5017",
+    "byte_count": 16071,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/memory/policy.rs",
+    "base_sha": "cca4ce5ba10a2adf8bff1440f3cef257f97a05a3",
+    "sha": "d7f60e5e96a254240689932b0a90850d4f50ec45",
+    "byte_count": 16316,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/memory/binding/lifecycle.rs",
+    "base_sha": "7c77881c6fb892a7e9fc0a2ec6778cd9a3f36030",
+    "sha": "e674d2a7c9e24a56f9213e99dfe049a220dc5263",
+    "byte_count": 6249,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/memory/domain/session.rs",
+    "base_sha": "4b74ae7c20434de11f747c99575dcc0619708281",
+    "sha": "4f8f5c133a3861220029db8b28c13df85c03ee77",
+    "byte_count": 10060,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/memory/system_ram.rs",
+    "base_sha": "ef695f0d5742d0c7421f9d0e77887c849bb7c4a4",
+    "sha": "84825f1d0a8e56964132b85664dd4bd683fb6daa",
+    "byte_count": 20929,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/platform/cpu.rs",
+    "base_sha": "c25c83b74547544edc1959873893997a77d12dec",
+    "sha": "0dab2c64a4d1e690018a0a444e7dcdce7f0411de",
+    "byte_count": 1037,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/floating.rs",
+    "base_sha": "8222b83eef61053901f3a3e4a5c2b219ff4cfeb9",
+    "sha": "584a27fb670ce670e32c9d5ea22f56a6d45217cf",
+    "byte_count": 13399,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/system/process_memory.rs",
+    "base_sha": "9e45f118bfa89ea4761f9047584920aa24cdc59b",
+    "sha": "a7f14bcb3cc62117e14b283aeb981a6bad54917c",
+    "byte_count": 27704,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/system/process_memory/pointer.rs",
+    "base_sha": "372a080bc3ea4c0fa4c96b00d41558f3c6d18db1",
+    "sha": "5f8eca11eacac731e72dab2d4598e1e45615b0dc",
+    "byte_count": 12874,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/system/process_memory/extended_controls.rs",
+    "base_sha": "52e7bc0b4110caa38cfbd434a885d421ca6ecceb",
+    "sha": "67a454dd95271b98ceb6ae871921438ea48ba1c4",
+    "byte_count": 7567,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/identification.rs",
+    "base_sha": "0d8dcb645b43067481108d2bfaf2ebc4ece73c37",
+    "sha": "281e2f569410c1593fba8ae64ca99551c7a0e9be",
+    "byte_count": 49080,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/engine/parallel/tests.rs",
+    "base_sha": "0b5e4423c8719afab516488e306e6cf8dd909c27",
+    "sha": "881ceede3248171b90db61c294df6148211ca96c",
+    "byte_count": 169547,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/engine/shared_memory.rs",
+    "base_sha": "2530baaafca62487e04b056301087c5ba07141a4",
+    "sha": "8814d18ef95419b46ed04448792d2b0ecf4473a3",
+    "byte_count": 17072,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/engine/board.rs",
+    "base_sha": "fc394ec7d6c331f9021bcdb83b7b2e37f89530b0",
+    "sha": "b03bf23ee7c2cfe2f394a7b55c97636885eac134",
+    "byte_count": 54547,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/engine/tests.rs",
+    "base_sha": "feeadc559314f3019eb54f45755fa8135e29d899",
+    "sha": "966e9b7670eeb9bb7fc518ff32e904df9204523e",
+    "byte_count": 401005,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/engine/scalable.rs",
+    "base_sha": "9271ce602318bc8e88d365c4d291bfda0a877856",
+    "sha": "72b374645a70cd8041653e4a068da490ca513c97",
+    "byte_count": 35914,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/engine/shared_memory/native_run/access.rs",
+    "base_sha": "93d834954e736085aece4bc23743acb0ed7abf25",
+    "sha": "13c0fa29531e2d6c5ee2cd77bbb19e6dfa14a1e3",
+    "byte_count": 3304,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/engine/shared_memory/native_run/source/translation.rs",
+    "base_sha": "4ed9b55e386149d72b94050512eeb87805553774",
+    "sha": "044c79b019b263d6ece7dd2f4555893b643ef05e",
+    "byte_count": 12821,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/engine/shared_memory/native_run/source.rs",
+    "base_sha": "361d2635ee41c819375174de4a85780b9d8440a7",
+    "sha": "de910b7828c058644c7cca8dfbb20da080b6c8fb",
+    "byte_count": 14385,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/engine/shared_memory/policy.rs",
+    "base_sha": "0184ed89e02ab8c7412edfbfc246e31f91ee6500",
+    "sha": "416e18771367945f76fcf564328f45c96dedf54c",
+    "byte_count": 16769,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/engine/shared_memory/host.rs",
+    "base_sha": "fe338196f7bb360e75aa6e179abd1456be2b173b",
+    "sha": "432e974afbde1473d42c77d936f8ea17caf60820",
+    "byte_count": 53885,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/engine/shared_memory/native_run.rs",
+    "base_sha": "b0b85a2814153e7b7dc0f8bed19b36f132744ad1",
+    "sha": "a3fc2f20ad2cd714c412fdb3ad917271389889bf",
+    "byte_count": 54898,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/engine/shared_memory/controls.rs",
+    "base_sha": "0484fec469d63d78b79a15c6bc53d824d3d5d471",
+    "sha": "ac773456102309179c72dffb1cdfb26fb918f40f",
+    "byte_count": 14414,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/engine/shared_memory/exclusive.rs",
+    "base_sha": "208b11b3a6771ac186c765f53a59b601fbce69ae",
+    "sha": "dc9fc22638b8b44c8d773d0eda62e25e0fb9d1ab",
+    "byte_count": 14686,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/engine/shared_memory/scheduler.rs",
+    "base_sha": "8a422b8247b66bb3a51bfd31c41588e833b27351",
+    "sha": "dcb392ccf5ecbb28625dafa71c9bf98030c9ca61",
+    "byte_count": 43061,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/engine/shared_memory/lifecycle.rs",
+    "base_sha": "b3dbd0346c01c1d43eb199728be321bb8ad0bf10",
+    "sha": "9270979d618541d4cb381db34f22bfe6db4f8362",
+    "byte_count": 3361,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/machine/engine/shared_memory/policy/tlb.rs",
+    "base_sha": "cd77289488a80e80e482dd0370f7c4fb0f30319b",
+    "sha": "ff976497ef5dee706404ff98695b8784ec1c358a",
+    "byte_count": 7916,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/scalable/block.rs",
+    "base_sha": "8bca323ce15dbf658638100926f6e0194434cbfa",
+    "sha": "557bca6eeaca654115a478c64e7153e8fd7d9e80",
+    "byte_count": 9483,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-engine/src/floating/tests.rs",
+    "base_sha": "ae42286e2bd1e4149d0ede31895712dcaff251c8",
+    "sha": "2806c1a9255b78c24e09f7d3d0bbb976f0d8d8e1",
+    "byte_count": 55300,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-driver-base/src/lib.rs",
+    "base_sha": "9976b906af77edb95d4e6f2521c636b045af3431",
+    "sha": "846311b9fa727931b467eaa5ac974c7437506af6",
+    "byte_count": 27360,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-driver-base/src/test_clock.rs",
+    "base_sha": "615b94b390dc477b13c2ee00131e8441faaa23ac",
+    "sha": "39c87afc66c31be71d4df7356785f831e4b9b8d7",
+    "byte_count": 3047,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-compiler/src/block.rs",
+    "base_sha": "77132b268f9290dd51488ac6718610bc3c0dc2f8",
+    "sha": "377211e19b84053ddeff6d9818dd73c29ed43de9",
+    "byte_count": 26382,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-compiler/src/x86_64/amx_transfer.rs",
+    "base_sha": "f0ae0ed15ab21544d73f33356d96d65940a8bb3c",
+    "sha": "adfed8c09151539d6bc3ab754bef4a78b9f65060",
+    "byte_count": 16738,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-compiler/src/x86_64/asm/vector_extensions.rs",
+    "base_sha": "9f97a2e862034c4f4e35a035da0c37254cf93b01",
+    "sha": "cbf9657cd412174befb3c2b64931d99086249436",
+    "byte_count": 88382,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-compiler/src/x86_64/pinned.rs",
+    "base_sha": "00852715940c5bcae04b92485eab6523e1ee93d4",
+    "sha": "e7390a26c65ebe80b25c5f45a7fada0df622e649",
+    "byte_count": 65390,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-compiler/src/x86_64/simd/shifts.rs",
+    "base_sha": "9ed8d4159034d82e9b3cb981af3b24193ec23868",
+    "sha": "a405edaff16103617eeccf5b0e38d79c40dd992c",
+    "byte_count": 46859,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-compiler/src/x86_64/simd/sha512.rs",
+    "base_sha": "7cec5f38849448cd8e1bf288250ec5391c3d3f36",
+    "sha": "c4d6a5f81b6e2d8aedae8939acdfe1590996edaf",
+    "byte_count": 23424,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-compiler/src/x86_64/simd/sha3.rs",
+    "base_sha": "29ca52b4f658428b20ee5a909a8f7dcfffb4dadc",
+    "sha": "ae8c6d531383019bf1a4b3dade6522e5759c64a4",
+    "byte_count": 9051,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-compiler/src/x86_64/amx_routine.rs",
+    "base_sha": "5b41802e8d0ef770171a72fe0b50a76ff2d04798",
+    "sha": "0d7f18767a942250e6e370cb4b1bf9f2d004bb73",
+    "byte_count": 6738,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-compiler/src/x86_64/register_read.rs",
+    "base_sha": "a7543d506576579494e6544c22d110d0db27f255",
+    "sha": "fefa494399901bb929307aad612c598dddadd888",
+    "byte_count": 135291,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-compiler/src/x86_64/block.rs",
+    "base_sha": "f0c39a728a5318340469dbc58836193d8df7c743",
+    "sha": "928703f30d1b53db6d9ddef93bdb1a56cbb566be",
+    "byte_count": 107656,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-compiler/src/x86_64/ordered.rs",
+    "base_sha": "022b1fe4b3cae4453ec277bc15b2a86885f07859",
+    "sha": "90ef9a0f71c931abe03a412e94459aa23317a343",
+    "byte_count": 21045,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-driver-storage/src/rtsx/tests.rs",
+    "base_sha": "1ba13b0fc2bee1459ce74aece7a95f887c6ab1b5",
+    "sha": "a8cb2864ea269ccc920cf6829a6c1aaa27bc8ecd",
+    "byte_count": 86935,
+    "identical_latest": true
+  },
+  {
+    "path": "crates/stela-dev/src/input.rs",
+    "base_sha": "7edd87514b985329ac3b625ec38f74f548fd33d9",
+    "sha": "3fdc978a93aefa9d605eac0fda24e53c56c9c3bc",
+    "byte_count": 13214,
+    "identical_latest": true
+  }
+]

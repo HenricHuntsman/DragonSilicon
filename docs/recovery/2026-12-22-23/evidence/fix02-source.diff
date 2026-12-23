@@ -1,0 +1,14 @@
+--- fix01/crates/stela-engine/src/system/process_memory/scalable/tests.rs
++++ fix02/crates/stela-engine/src/system/process_memory/scalable/tests.rs
+@@ -727,6 +727,11 @@
+         (LD1D_Z1_P0_X5, 8, wide_target(), RAM),
+         (LD1B_Z1_P0_X5, 2, TargetCpu::Baseline, 0x800_1400_7400),
+     ] {
++        // On Rosetta hosts the wide target cannot execute natively; skip the
++        // execution assertion (compile refusal already covered elsewhere).
++        if target == wide_target() && !wide_target().supported() {
++            continue;
++        }
+         let Some(target) = alpha013_case_target(&[MOV_X3_SEVEN, word, RET_X30], 1, target) else {
+             continue; // exact compile refusal already asserted and logged
+         };

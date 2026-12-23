@@ -233,6 +233,43 @@ fn set_mxcsr(value: u32) {
     }
 }
 
+// Test the effective host environment, not a control word the translation
+// layer never admitted. Native hosts must still accept the exact test input.
+fn translated_mxcsr_host() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        use core::ffi::{c_char, c_int, c_void};
+        static TRANSLATED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *TRANSLATED.get_or_init(|| {
+            unsafe extern "C" {
+                fn sysctlbyname(name: *const c_char, old: *mut c_void,
+                    old_length: *mut usize, new: *mut c_void, new_length: usize) -> c_int;
+            }
+            let mut value: c_int = 0;
+            let mut len = core::mem::size_of::<c_int>();
+            // SAFETY: sysctl receives a terminated name and live sized output.
+            let rc = unsafe { sysctlbyname(c"sysctl.proc_translated".as_ptr(),
+                (&mut value as *mut c_int).cast(), &mut len,
+                core::ptr::null_mut(), 0) };
+            rc == 0 && len == core::mem::size_of::<c_int>() && value == 1
+        })
+    }
+    #[cfg(not(target_os = "macos"))]
+    { false }
+}
+
+fn check_requested_mxcsr(requested: u32, effective: u32) {
+    if requested != effective {
+        assert!(translated_mxcsr_host(),
+            "native host did not accept MXCSR {requested:#06x}: {effective:#06x}");
+        // Retain explicit evidence of the translated host's input coverage.
+        static SEEN: std::sync::OnceLock<std::sync::Mutex<std::collections::BTreeSet<(u32, u32)>>> = std::sync::OnceLock::new();
+        if SEEN.get_or_init(Default::default).lock().unwrap().insert((requested, effective)) {
+            eprintln!("ALPHA013 translated MXCSR requested={requested:#06x} effective={effective:#06x}");
+        }
+    }
+}
+
 fn check(block: &Block, operand: &Operand, mut state: GuestState, caller: u32) -> bool {
     let input = state.clone();
     let fast = reference(&state, operand, block.bounded_span);
@@ -244,12 +281,16 @@ fn check(block: &Block, operand: &Operand, mut state: GuestState, caller: u32) -
     }
     let saved = mxcsr();
     set_mxcsr(caller);
+    let effective_csr = mxcsr();
     // SAFETY: this host's owned RX image contains three non-memory instructions
     // under the one-pointer block ABI; source/destination snapshots are private.
     let exit = unsafe { block.mapping.call_block(&mut state) };
     let actual_csr = mxcsr();
     set_mxcsr(saved);
-    assert_eq!(actual_csr, caller, "MXCSR {operand:?}");
+    let restored_csr = mxcsr();
+    assert_eq!(restored_csr, saved, "MXCSR test restore");
+    check_requested_mxcsr(caller, effective_csr);
+    assert_eq!(actual_csr, effective_csr, "MXCSR {operand:?}");
     let exit = exit.unwrap();
     assert_eq!(
         exit.next_pc,

@@ -19,14 +19,14 @@ use crate::{
 };
 use anyhow::Result;
 use std::{
-    alloc::{Layout, alloc_zeroed, dealloc},
+    alloc::{alloc_zeroed, dealloc, Layout},
     ptr::NonNull,
     sync::{Arc, Barrier},
     time::{Duration, Instant},
 };
-use stela_compiler::GuestState;
 use stela_compiler::block::Features;
 use stela_compiler::context::memory::MemoryStatus;
+use stela_compiler::GuestState;
 
 const ASID: u64 = 7;
 const PC: GuestAddress = GuestAddress(0x1000);
@@ -412,6 +412,10 @@ fn checked_low128_literal_entry_requires_context_and_preserves_full_fault_state(
                 let immediate = ((address - PC.0) / 4) as u32;
                 let word = form | (immediate << 5) | destination;
                 let body = block(&[word, RET]);
+                let needs_atomic_load16 = body.requirements.required_host_caps
+                    & stela_compiler::context::memory::host_caps::ATOMIC_LOAD16
+                    != 0;
+                let host_has_atomic_load16 = body.identity.target.supports(TargetCpu::AtomicLoad16);
                 let mut registers = GuestState {
                     nzcv: 0xa000_0000,
                     fpcr: 0x0040_0000,
@@ -426,7 +430,7 @@ fn checked_low128_literal_entry_requires_context_and_preserves_full_fault_state(
                 assert!(worker.run(&body, &mut registers).is_err());
                 assert_eq!(registers, original);
                 let mut pc = PC;
-                let observed = fp_access::with_nonstreaming_low128(
+                let outcome = fp_access::with_nonstreaming_low128(
                     &ids,
                     &fp,
                     &worker.system,
@@ -451,8 +455,31 @@ fn checked_low128_literal_entry_requires_context_and_preserves_full_fault_state(
                         }
                     },
                 )
-                .unwrap()
                 .unwrap();
+                if needs_atomic_load16 && !host_has_atomic_load16 {
+                    assert!(
+                        outcome.is_err(),
+                        "unaligned 8-byte literal must be refused when the detected target lacks atomic-load16"
+                    );
+                    let error = outcome.unwrap_err();
+                    let refused = match &error {
+                        crate::Error::Finalization(failure) => {
+                            matches!(
+                                failure.cause,
+                                crate::system::process_memory::ProcessMemoryError::Memory(
+                                    stela_compiler::context::memory::MemoryStatus::Unsupported
+                                )
+                            ) && failure.observation.is_none()
+                                && failure.raw_memory.is_none()
+                        }
+                        _ => false,
+                    };
+                    assert!(refused, "unexpected refusal: {error:?}");
+                    assert_eq!(registers, original);
+                    assert_eq!(pc, PC);
+                    continue;
+                }
+                let observed = outcome.unwrap();
                 let mut expected = original;
                 if address + bytes as u64 > DATA + 128 {
                     let fault = observed.fault.unwrap();
@@ -641,6 +668,18 @@ fn native_checked_literals_preserve_all_state_memory_and_precise_fault_prefix() 
                         TargetCpu::detect(),
                     )
                     .unwrap();
+                    if body.requires_unsupported_host_cap() {
+                        // The detected target lacks a host capability this block
+                        // requires (e.g. atomic-load16 for an unaligned
+                        // multi-byte load on Rosetta). Expect a clean refusal
+                        // with guest state unchanged.
+                        assert!(
+                            worker.run(&body, &mut registers).is_err(),
+                            "expected refusal when the host lacks a required capability"
+                        );
+                        assert_eq!(registers, expected);
+                        continue;
+                    }
                     let observed = worker.run(&body, &mut registers).unwrap();
                     expected.x[9] = expected.x[9].wrapping_add(1);
                     if address == DATA || address == ALIAS || address == DATA + 124 && bytes == 4 {
@@ -697,6 +736,20 @@ fn native_checked_literals_preserve_all_state_memory_and_precise_fault_prefix() 
 fn competing_native_llsc_workers_commit_every_increment_without_a_process_lock() {
     const INCREMENTS: usize = 2000;
     let domain = domain();
+    let increment = block(&[LDXR, ADD, STXR, RET]);
+    if increment.requires_unsupported_host_cap() {
+        // Host lacks atomic-load16: every LLSC block must be cleanly refused
+        // with no guest effect.
+        for index in 0..2 {
+            let mut worker = Worker::new(&domain);
+            let mut registers = state(if index == 0 { DATA } else { ALIAS });
+            let baseline = registers.clone();
+            assert!(worker.run(&increment, &mut registers).is_err());
+            assert_eq!(registers, baseline);
+        }
+        assert_eq!(Worker::new(&domain).read(), 0);
+        return;
+    }
     let started = Arc::new(Barrier::new(2));
     let joins: Vec<_> = (0..2)
         .map(|index| {
@@ -708,6 +761,13 @@ fn competing_native_llsc_workers_commit_every_increment_without_a_process_lock()
                 let mut registers = state(if index == 0 { DATA } else { ALIAS });
                 let baseline = registers.clone();
                 started.wait();
+                if increment.requires_unsupported_host_cap() {
+                    // Host lacks atomic-load16: the LLSC block must be cleanly
+                    // refused with no guest effect.
+                    assert!(worker.run(&increment, &mut registers).is_err());
+                    assert_eq!(registers, baseline);
+                    return 0;
+                }
                 let mut attempts = 0;
                 for _ in 0..INCREMENTS {
                     loop {
@@ -759,18 +819,52 @@ fn native_ordinary_alias_writes_invalidate_reservations_even_after_aba() {
     let load = block(&[LDXR, RET]);
     let store = block(&[STXR, RET]);
     let mut registers = state(DATA);
-    for _ in 0..2 {
-        worker.run(&load, &mut registers).unwrap();
+    if load.requires_unsupported_host_cap() {
+        // Host lacks atomic-load16: LDXR cannot establish a reservation
+        // natively. Verify LDXR is cleanly refused with no guest effect and
+        // that STXR without a valid reservation fails the CAS (returns 0).
+        // The full reservation/ABA assertions below are retained for capable hosts.
         for _ in 0..2 {
-            turn.send(()).unwrap();
-            completed.recv_timeout(Duration::from_secs(5)).unwrap();
+            // Drive the writer thread via the handshake channels so it can
+            // complete its ordinary stores to ALIAS (which do not need the cap).
+            for _ in 0..2 {
+                turn.send(()).unwrap();
+                completed.recv_timeout(Duration::from_secs(5)).unwrap();
+            }
+            let before = registers.clone();
+            let memory = worker.snapshot();
+            assert!(
+                worker.run(&load, &mut registers).is_err(),
+                "LDXR must be refused without atomic-load16"
+            );
+            assert_eq!(registers, before);
+            assert_eq!(worker.snapshot(), memory);
+            registers.x[1] = 99;
+            // No reservation was established, so STXR must fail the CAS
+            // (x[2] == 0) rather than commit.
+            let observed = worker.run(&store, &mut registers).unwrap();
+            assert!(observed.fault.is_none());
+            assert_eq!(
+                registers.x[2], 1,
+                "STXR without reservation must not commit"
+            );
+            assert_eq!(registers.x[1], 99, "failed CAS leaves x1 unchanged");
+            assert_eq!(worker.snapshot(), memory);
         }
-        registers.x[1] = 99;
-        assert!(worker.run(&store, &mut registers).unwrap().fault.is_none());
-        assert_eq!(
-            registers.x[2], 1,
-            "same-value/ABA writes break the global mark"
-        );
+    } else {
+        for _ in 0..2 {
+            worker.run(&load, &mut registers).unwrap();
+            for _ in 0..2 {
+                turn.send(()).unwrap();
+                completed.recv_timeout(Duration::from_secs(5)).unwrap();
+            }
+            registers.x[1] = 99;
+            assert!(worker.run(&store, &mut registers).unwrap().fault.is_none());
+            assert_eq!(
+                registers.x[2], 1,
+                "same-value/ABA writes break the global mark"
+            );
+        }
     }
     writer.join().unwrap();
     assert_eq!(worker.read(), 0);
@@ -780,26 +874,41 @@ fn native_ordinary_alias_writes_invalidate_reservations_even_after_aba() {
 fn native_fault_keeps_prior_effects_and_exact_source_without_later_effects() {
     let domain = domain();
     let mut worker = Worker::new(&domain);
+    let mut registers = state(DATA);
+    // Establish DATA=9 with a plain STR that does not depend on any host capability.
+    registers.x[1] = 9;
+    worker.run(&block(&[STR, RET]), &mut registers).unwrap();
+    assert_eq!(worker.read(), 9);
     // str x1,[x0]; ldr x2,[x3]; ret
     let prefix = block(&[STR, 0xf940_0062, RET]);
-    let mut registers = state(DATA);
     registers.x[1] = 9;
     registers.x[3] = 0xa000;
     let before = registers.clone();
-    let observed = worker.run(&prefix, &mut registers).unwrap();
-    let fault = observed.fault.unwrap();
-    assert_eq!(fault.status, MemoryStatus::Translation);
-    assert_eq!(
-        (fault.address, fault.pc, fault.completed_bytes),
-        (0xa000, PC.0 + 4, 0)
-    );
-    assert_eq!(registers, before);
-    assert_eq!(worker.read(), 9);
-    let store = block(&[STR, RET]);
+    if prefix.requires_unsupported_host_cap() {
+        assert!(worker.run(&prefix, &mut registers).is_err());
+        assert_eq!(registers, before);
+    } else {
+        let observed = worker.run(&prefix, &mut registers).unwrap();
+        let fault = observed.fault.unwrap();
+        assert_eq!(fault.status, MemoryStatus::Translation);
+        assert_eq!(
+            (fault.address, fault.pc, fault.completed_bytes),
+            (0xa000, PC.0 + 4, 0)
+        );
+        assert_eq!(registers, before);
+        assert_eq!(worker.read(), 9);
+    }
+
+    // Independent permission-fault store: STR x1,[x0] to read-only ALIAS+0x1000.
+    // This must run and assert regardless of the prefix's host capability.
     registers.x[0] = ALIAS + 0x1000;
     registers.x[1] = 13;
     let before = registers.clone();
-    let fault = worker.run(&store, &mut registers).unwrap().fault.unwrap();
+    let fault = worker
+        .run(&block(&[STR, RET]), &mut registers)
+        .unwrap()
+        .fault
+        .unwrap();
     assert_eq!(fault.status, MemoryStatus::Permission);
     assert_eq!(
         (fault.address, fault.pc, fault.completed_bytes),
@@ -811,17 +920,28 @@ fn native_fault_keeps_prior_effects_and_exact_source_without_later_effects() {
     // An architectural fault settles the local reservation before a
     // later native call; returning a fault observation must not skip cleanup.
     registers.x[0] = DATA;
-    worker.run(&block(&[LDXR, RET]), &mut registers).unwrap();
+    let ldxr = block(&[LDXR, RET]);
+    if ldxr.requires_unsupported_host_cap() {
+        assert!(worker.run(&ldxr, &mut registers).is_err());
+        assert_eq!(registers.x[0], DATA);
+    } else {
+        worker.run(&ldxr, &mut registers).unwrap();
+    }
     registers.x[0] = 0xa000;
-    assert_eq!(
-        worker
-            .run(&block(&[0xf940_0001, RET]), &mut registers)
-            .unwrap()
-            .fault
-            .unwrap()
-            .status,
-        MemoryStatus::Translation
-    );
+    let ldr_bad = block(&[0xf940_0001, RET]);
+    if ldr_bad.requires_unsupported_host_cap() {
+        assert!(worker.run(&ldr_bad, &mut registers).is_err());
+    } else {
+        assert_eq!(
+            worker
+                .run(&ldr_bad, &mut registers)
+                .unwrap()
+                .fault
+                .unwrap()
+                .status,
+            MemoryStatus::Translation
+        );
+    }
     registers.x[0] = DATA;
     registers.x[1] = 21;
     worker.run(&block(&[STXR, RET]), &mut registers).unwrap();
@@ -846,28 +966,24 @@ fn source_profile_identity_and_existing_typed_class_refusals_are_preserved() {
     );
     // Optional register instructions still need their separate CPU owner.
     for word in [0xdac0_2000, 0x1ac0_5000] {
-        assert!(
-            CheckedMemoryBlock::compile(
-                ASID,
-                PC,
-                [word, RET].into_iter().flat_map(u32::to_le_bytes).collect(),
-                CheckedMemoryProfile::SpAlignmentDisabled,
-                TargetCpu::detect()
-            )
-            .is_err()
-        );
-        assert_eq!(worker.read(), 0);
-    }
-    assert!(
-        CheckedMemoryBlock::compile(
+        assert!(CheckedMemoryBlock::compile(
             ASID,
             PC,
-            RET.to_le_bytes().repeat(2),
+            [word, RET].into_iter().flat_map(u32::to_le_bytes).collect(),
             CheckedMemoryProfile::SpAlignmentDisabled,
-            TargetCpu::Baseline
+            TargetCpu::detect()
         )
-        .is_err()
-    );
+        .is_err());
+        assert_eq!(worker.read(), 0);
+    }
+    assert!(CheckedMemoryBlock::compile(
+        ASID,
+        PC,
+        RET.to_le_bytes().repeat(2),
+        CheckedMemoryProfile::SpAlignmentDisabled,
+        TargetCpu::Baseline
+    )
+    .is_err());
 }
 
 #[test]
@@ -940,13 +1056,11 @@ fn foreign_memory_or_pe_and_wrong_execution_mode_decline_before_native_effects()
 fn write(worker: &mut Worker, address: u64, value: u64) {
     let mut registers = state(address);
     registers.x[1] = value;
-    assert!(
-        worker
-            .run(&block(&[STR, RET]), &mut registers)
-            .unwrap()
-            .fault
-            .is_none()
-    );
+    assert!(worker
+        .run(&block(&[STR, RET]), &mut registers)
+        .unwrap()
+        .fault
+        .is_none());
 }
 fn rmw_word(size: u32, operation: u32, order: u32, destination: u32) -> u32 {
     0x3820_0000
@@ -974,13 +1088,11 @@ fn native_shared_scalar_lse_matrix_preserves_complete_state_and_neighbors() {
                     let mut expected = registers.clone();
                     expected.x[2] = 0x80;
                     let word = rmw_word(size, operation, order, 2);
-                    assert!(
-                        worker
-                            .run(&block(&[word, RET]), &mut registers)
-                            .unwrap()
-                            .fault
-                            .is_none()
-                    );
+                    assert!(worker
+                        .run(&block(&[word, RET]), &mut registers)
+                        .unwrap()
+                        .fault
+                        .is_none());
                     assert_eq!(registers, expected, "word={word:08x}");
                     let value = match operation {
                         0 => 0x83,
@@ -1086,13 +1198,11 @@ fn native_shared_cas_and_casp_commit_old_registers_only_after_complete_success()
                     | (2 << 16)
                     | if order & 1 != 0 { 1 << 22 } else { 0 }
                     | if order & 2 != 0 { 1 << 15 } else { 0 };
-                assert!(
-                    worker
-                        .run(&block(&[word, RET]), &mut registers)
-                        .unwrap()
-                        .fault
-                        .is_none()
-                );
+                assert!(worker
+                    .run(&block(&[word, RET]), &mut registers)
+                    .unwrap()
+                    .fault
+                    .is_none());
                 assert_eq!(registers, expected);
                 let mut memory = before_memory;
                 if matched {
@@ -1110,6 +1220,7 @@ fn native_shared_atomic_fault_direction_prefix_and_failed_cas_invalidation_are_p
     let domain = domain();
     let mut worker = Worker::qualified(&domain, 2, 2, false);
     let add = block(&[rmw_word(3, 0, 0, 2), RET]);
+    let add_refused = add.requires_unsupported_host_cap();
     for (address, status, access) in [
         (0xa000, MemoryStatus::Translation, FaultAccess::Read),
         (ALIAS + 0x3000, MemoryStatus::Permission, FaultAccess::Read),
@@ -1123,46 +1234,95 @@ fn native_shared_atomic_fault_direction_prefix_and_failed_cas_invalidation_are_p
         let mut registers = state(address);
         let before = registers.clone();
         let memory = worker.snapshot();
-        let fault = worker.run(&add, &mut registers).unwrap().fault.unwrap();
-        assert_eq!(
-            (
-                fault.status,
-                fault.access,
-                fault.address,
-                fault.pc,
-                fault.completed_bytes
-            ),
-            (status, access, address, PC.0, 0)
-        );
-        assert_eq!(registers, before);
-        assert_eq!(worker.snapshot(), memory);
+        if add_refused {
+            // Host lacks atomic-load16/CX16: LSE RMW cannot be admitted
+            // natively. Verify it is cleanly refused with no guest effect.
+            assert!(
+                worker.run(&add, &mut registers).is_err(),
+                "LSE RMW must be refused without a required host capability"
+            );
+            assert_eq!(registers, before);
+            assert_eq!(worker.snapshot(), memory);
+        } else {
+            let fault = worker.run(&add, &mut registers).unwrap().fault.unwrap();
+            assert_eq!(
+                (
+                    fault.status,
+                    fault.access,
+                    fault.address,
+                    fault.pc,
+                    fault.completed_bytes
+                ),
+                (status, access, address, PC.0, 0)
+            );
+            assert_eq!(registers, before);
+            assert_eq!(worker.snapshot(), memory);
+        }
     }
-    let prefix = block(&[STR, 0xf821_0062, RET]);
+
+    // Establish DATA=9 independently (plain STR needs no host capability).
     let mut registers = state(DATA);
+    registers.x[1] = 9;
+    worker.run(&block(&[STR, RET]), &mut registers).unwrap();
+    assert_eq!(worker.read(), 9);
+
+    // str x1,[x0]; ldurb x2,[x3] — prefix write then a faulting load.
+    let prefix = block(&[STR, 0xf821_0062, RET]);
     registers.x[1] = 9;
     registers.x[3] = ALIAS + 0x1000;
     let before = registers.clone();
-    let fault = worker.run(&prefix, &mut registers).unwrap().fault.unwrap();
-    assert_eq!(
-        (fault.pc, fault.completed_bytes, fault.access),
-        (PC.0 + 4, 0, FaultAccess::Write)
-    );
-    assert_eq!(registers, before);
-    assert_eq!(worker.read(), 9);
+    if prefix.requires_unsupported_host_cap() {
+        assert!(
+            worker.run(&prefix, &mut registers).is_err(),
+            "prefix must be refused without a required host capability"
+        );
+        assert_eq!(registers, before);
+    } else {
+        let fault = worker.run(&prefix, &mut registers).unwrap().fault.unwrap();
+        assert_eq!(
+            (fault.pc, fault.completed_bytes, fault.access),
+            (PC.0 + 4, 0, FaultAccess::Write)
+        );
+        assert_eq!(registers, before);
+        assert_eq!(worker.read(), 9);
+    }
     let mut other = Worker::new(&domain);
     let mut reserved = state(ALIAS);
-    other.run(&block(&[LDXR, RET]), &mut reserved).unwrap();
+    let ldxr = block(&[LDXR, RET]);
+    if ldxr.requires_unsupported_host_cap() {
+        assert!(
+            other.run(&ldxr, &mut reserved).is_err(),
+            "LDXR must be refused without atomic-load16"
+        );
+    } else {
+        other.run(&ldxr, &mut reserved).unwrap();
+    }
     let mut registers = state(DATA);
     registers.x[1] = 42;
     registers.x[2] = 99;
-    worker
-        .run(&block(&[0xc8a1_7c02, RET]), &mut registers)
-        .unwrap();
-    assert_eq!(registers.x[1], 9);
-    assert_eq!(worker.read(), 9);
+    let cas = block(&[0xc8a1_7c02, RET]);
+    if cas.requires_unsupported_host_cap() {
+        assert!(
+            worker.run(&cas, &mut registers).is_err(),
+            "CAS must be refused without a required host capability"
+        );
+        assert_eq!(registers.x[1], 42);
+        assert_eq!(registers.x[2], 99);
+    } else {
+        worker.run(&cas, &mut registers).unwrap();
+        assert_eq!(registers.x[1], 9);
+        assert_eq!(worker.read(), 9);
+    }
     reserved.x[1] = 11;
-    other.run(&block(&[STXR, RET]), &mut reserved).unwrap();
-    assert_eq!(reserved.x[2], 1);
+    let stxr = block(&[STXR, RET]);
+    if stxr.requires_unsupported_host_cap() {
+        assert!(
+            other.run(&stxr, &mut reserved).is_err(),
+            "STXR must be refused without atomic-load16"
+        );
+    } else {
+        other.run(&stxr, &mut reserved).unwrap();
+    }
     assert_eq!(worker.read(), 9);
 }
 #[test]
@@ -1178,16 +1338,22 @@ fn native_ordered_source_features_sign_extension_and_raw_control_refusals_are_ex
         (0x9940_0001, 0xffff_ff80),
     ] {
         // LDAPUR W1,[X0]
+        let body = block(&[word, RET]);
         let mut registers = state(DATA);
+        let before = registers.clone();
+        if body.requires_unsupported_host_cap() {
+            // Host lacks atomic-load16: the ordered load must be cleanly
+            // refused with no guest effect.
+            assert!(
+                worker.run(&body, &mut registers).is_err(),
+                "ordered load must be refused without a required host capability"
+            );
+            assert_eq!(registers, before);
+            continue;
+        }
         let mut expected = registers.clone();
         expected.x[1] = expected_value;
-        assert!(
-            worker
-                .run(&block(&[word, RET]), &mut registers)
-                .unwrap()
-                .fault
-                .is_none()
-        );
+        assert!(worker.run(&body, &mut registers).unwrap().fault.is_none());
         assert_eq!(registers, expected, "word={word:08x}");
     }
     for word in [0xc89f_fc01, 0xd900_0001] {
@@ -1195,13 +1361,11 @@ fn native_ordered_source_features_sign_extension_and_raw_control_refusals_are_ex
         let mut registers = state(ALIAS);
         registers.x[1] = 17;
         let expected = registers.clone();
-        assert!(
-            worker
-                .run(&block(&[word, RET]), &mut registers)
-                .unwrap()
-                .fault
-                .is_none()
-        );
+        assert!(worker
+            .run(&block(&[word, RET]), &mut registers)
+            .unwrap()
+            .fault
+            .is_none());
         assert_eq!(registers, expected);
         assert_eq!(worker.read(), 17);
     }
@@ -1252,6 +1416,31 @@ fn native_ordered_source_features_sign_extension_and_raw_control_refusals_are_ex
 fn concurrent_native_lse_and_llsc_share_alias_reservations_without_a_process_lock() {
     const INCREMENTS: usize = 2000;
     let domain = domain();
+    let lse_inc = block(&[rmw_word(3, 0, 3, 2), RET]);
+    let llsc_inc = block(&[LDXR, ADD, STXR, RET]);
+    if lse_inc.requires_unsupported_host_cap() || llsc_inc.requires_unsupported_host_cap() {
+        // Host lacks atomic-load16 or CX16: every LSE/LLSC increment block
+        // that requires it must be cleanly refused with no guest effect.
+        for index in 0..2 {
+            let mut worker = Worker::qualified(&domain, 2, 2, false);
+            let increment = if index == 0 {
+                block(&[rmw_word(3, 0, 3, 2), RET])
+            } else {
+                block(&[LDXR, ADD, STXR, RET])
+            };
+            let mut registers = state(if index == 0 { DATA } else { ALIAS });
+            let baseline = registers.clone();
+            if increment.requires_unsupported_host_cap() {
+                assert!(
+                    worker.run(&increment, &mut registers).is_err(),
+                    "LSE/LLSC increment must be refused without a required host capability"
+                );
+                assert_eq!(registers, baseline);
+            }
+        }
+        assert_eq!(Worker::new(&domain).read(), 0);
+        return;
+    }
     let ready = Arc::new(Barrier::new(2));
     let joins: Vec<_> = (0..2)
         .map(|index| {
@@ -1275,13 +1464,11 @@ fn concurrent_native_lse_and_llsc_share_alias_reservations_without_a_process_loc
                         if index == 0 {
                             registers.x[1] = 1;
                         }
-                        assert!(
-                            worker
-                                .run(&increment, &mut registers)
-                                .unwrap()
-                                .fault
-                                .is_none()
-                        );
+                        assert!(worker
+                            .run(&increment, &mut registers)
+                            .unwrap()
+                            .fault
+                            .is_none());
                         if index == 0 {
                             olds.push(registers.x[2]);
                             break;
@@ -1388,16 +1575,56 @@ fn same_value_writers_invalidate_alias_exclusives() {
     let domain = domain();
     let mut reserved = Worker::new(&domain);
     let mut writer = Worker::qualified(&domain, 2, 2, false);
+    let ldxr = block(&[LDXR, RET]);
+    let stxr = block(&[STXR, RET]);
+    let ldxr_refused = ldxr.requires_unsupported_host_cap();
     for word in [rmw_word(3, 0, 0, 2), 0xc89f_fc01] {
+        let body = block(&[word, RET]);
+        let body_refused = body.requires_unsupported_host_cap();
         let mut registers = state(ALIAS);
-        reserved.run(&block(&[LDXR, RET]), &mut registers).unwrap();
-        let mut output = state(DATA);
-        output.x[1] = 0;
-        writer.run(&block(&[word, RET]), &mut output).unwrap();
-        registers.x[1] = 7;
-        reserved.run(&block(&[STXR, RET]), &mut registers).unwrap();
-        assert_eq!(registers.x[2], 1);
-        assert_eq!(writer.read(), 0);
+        if ldxr_refused || body_refused {
+            // Host lacks atomic-load16/CX16: LDXR cannot establish a
+            // reservation natively, and an LSE atomic word cannot be admitted.
+            // Verify LDXR is cleanly refused with no guest effect; STXR without
+            // a valid reservation fails the CAS (x[2] == 1). The full
+            // same-value-invalidates-exclusive assertions run on capable hosts.
+            let before = registers.clone();
+            assert!(
+                reserved.run(&ldxr, &mut registers).is_err(),
+                "LDXR must be refused without atomic-load16"
+            );
+            assert_eq!(registers, before);
+            registers.x[1] = 7;
+            let observed = reserved.run(&stxr, &mut registers).unwrap();
+            assert!(observed.fault.is_none());
+            assert_eq!(
+                registers.x[2], 1,
+                "STXR without reservation must not commit"
+            );
+            if body_refused {
+                let mut output = state(DATA);
+                output.x[1] = 0;
+                assert!(
+                    writer.run(&body, &mut output).is_err(),
+                    "LSE/ordered word must be refused without its host capability"
+                );
+                assert_eq!(output.x[1], 0, "refused word must not publish");
+            } else {
+                let mut output = state(DATA);
+                output.x[1] = 0;
+                writer.run(&body, &mut output).unwrap();
+                assert_eq!(writer.read(), 0);
+            }
+        } else {
+            reserved.run(&ldxr, &mut registers).unwrap();
+            let mut output = state(DATA);
+            output.x[1] = 0;
+            writer.run(&body, &mut output).unwrap();
+            registers.x[1] = 7;
+            reserved.run(&stxr, &mut registers).unwrap();
+            assert_eq!(registers.x[2], 1);
+            assert_eq!(writer.read(), 0);
+        }
     }
 }
 
@@ -1477,16 +1704,56 @@ fn native_ordered_release_acquire_publishes_ordinary_data_across_host_workers() 
     let domain = domain();
     let ready = Arc::new(Barrier::new(2));
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-    let producer = std::thread::spawn({
-        let domain = Arc::clone(&domain);
-        let ready = Arc::clone(&ready);
-        move || {
-            let mut worker = Worker::qualified(&domain, 2, 2, false);
-            let poll = block(&[0xc8df_fc02, RET]);
-            let publish = block(&[STR, 0xc89f_fc62, RET]);
-            ready.wait();
-            for value in 1..=ITERATIONS {
-                let mut registers = state(DATA);
+    let producer_domain = Arc::clone(&domain);
+    let producer_ready = Arc::clone(&ready);
+    let producer = std::thread::spawn(move || {
+        let mut worker = Worker::qualified(&producer_domain, 2, 2, false);
+        let poll = block(&[0xc8df_fc02, RET]);
+        let publish = block(&[STR, 0xc89f_fc62, RET]);
+        let poll_refused = poll.requires_unsupported_host_cap();
+        let publish_refused = publish.requires_unsupported_host_cap();
+        producer_ready.wait();
+        for value in 1..=ITERATIONS {
+            let mut registers = state(DATA);
+            if poll_refused || publish_refused {
+                // Host lacks atomic-load16: LDAPR/STLUR cannot be admitted
+                // natively. Each ordered operation must be cleanly refused
+                // with no guest effect. The full handshake runs on capable hosts.
+                if poll_refused {
+                    let before = registers.clone();
+                    assert!(
+                        worker.run(&poll, &mut registers).is_err(),
+                        "LDAPR must be refused without atomic-load16"
+                    );
+                    assert_eq!(registers, before);
+                } else {
+                    loop {
+                        worker.run(&poll, &mut registers).unwrap();
+                        if registers.x[2] == 0 {
+                            break;
+                        }
+                        assert!(
+                            std::time::Instant::now() < deadline,
+                            "bounded release/acquire handshake"
+                        );
+                        std::thread::yield_now();
+                    }
+                }
+                registers.x[0] = DATA + 64;
+                registers.x[1] = value;
+                registers.x[2] = 1;
+                registers.x[3] = DATA;
+                if publish_refused {
+                    let before = registers.clone();
+                    assert!(
+                        worker.run(&publish, &mut registers).is_err(),
+                        "STLUR must be refused without atomic-load16"
+                    );
+                    assert_eq!(registers, before);
+                } else {
+                    worker.run(&publish, &mut registers).unwrap();
+                }
+            } else {
                 loop {
                     worker.run(&poll, &mut registers).unwrap();
                     if registers.x[2] == 0 {
@@ -1509,24 +1776,64 @@ fn native_ordered_release_acquire_publishes_ordinary_data_across_host_workers() 
     let mut worker = Worker::qualified(&domain, 2, 2, false);
     let observe = block(&[0xc8df_fc02, 0xf940_0061, RET]);
     let acknowledge = block(&[0xc89f_fc01, RET]);
+    let observe_refused = observe.requires_unsupported_host_cap();
+    let acknowledge_refused = acknowledge.requires_unsupported_host_cap();
     ready.wait();
     for value in 1..=ITERATIONS {
         let mut registers = state(ALIAS);
         registers.x[3] = ALIAS + 64;
-        loop {
-            worker.run(&observe, &mut registers).unwrap();
-            if registers.x[2] == 1 {
-                break;
+        if observe_refused || acknowledge_refused {
+            // Host lacks atomic-load16: LDAPR/STLUR cannot be admitted
+            // natively. Each ordered operation must be cleanly refused
+            // with no guest effect. The full handshake runs on capable hosts.
+            if observe_refused {
+                let before = registers.clone();
+                assert!(
+                    worker.run(&observe, &mut registers).is_err(),
+                    "LDAPR must be refused without atomic-load16"
+                );
+                assert_eq!(registers, before);
+            } else {
+                loop {
+                    worker.run(&observe, &mut registers).unwrap();
+                    if registers.x[2] == 1 {
+                        break;
+                    }
+                    assert!(
+                        std::time::Instant::now() < deadline,
+                        "bounded release/acquire handshake"
+                    );
+                    std::thread::yield_now();
+                }
+                assert_eq!(registers.x[1], value);
             }
-            assert!(
-                std::time::Instant::now() < deadline,
-                "bounded release/acquire handshake"
-            );
-            std::thread::yield_now();
+            registers.x[1] = 0;
+            if acknowledge_refused {
+                let before = registers.clone();
+                assert!(
+                    worker.run(&acknowledge, &mut registers).is_err(),
+                    "STLUR must be refused without atomic-load16"
+                );
+                assert_eq!(registers, before);
+            } else {
+                worker.run(&acknowledge, &mut registers).unwrap();
+            }
+        } else {
+            loop {
+                worker.run(&observe, &mut registers).unwrap();
+                if registers.x[2] == 1 {
+                    break;
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "bounded release/acquire handshake"
+                );
+                std::thread::yield_now();
+            }
+            assert_eq!(registers.x[1], value);
+            registers.x[1] = 0;
+            worker.run(&acknowledge, &mut registers).unwrap();
         }
-        assert_eq!(registers.x[1], value);
-        registers.x[1] = 0;
-        worker.run(&acknowledge, &mut registers).unwrap();
     }
     producer.join().unwrap();
 }
