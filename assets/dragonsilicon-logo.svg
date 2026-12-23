@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title"><title id="title">DragonSilicon — silicon dragon</title>
+<rect width="256" height="256" rx="48" fill="#101722"/>
+<g fill="none" stroke="#36cfb5" stroke-width="5" stroke-linecap="round"><rect x="54" y="54" width="148" height="148" rx="28"/>
+<path d="M78 36V54 M103 36V54 M153 36V54 M178 36V54 M78 202V220 M103 202V220 M153 202V220 M178 202V220 M36 78H54 M36 103H54 M36 153H54 M36 178H54 M202 78H220 M202 103H220 M202 153H220 M202 178H220"/></g>
+<path fill="#36cfb5" d="M77 174 L112 110 L86 77 L135 96 L169 68 L161 112 L190 133 L155 146 L125 187 L130 143 L104 157 Z"/><circle cx="156" cy="116" r="6" fill="#101722"/>
+</svg>
