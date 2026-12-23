@@ -1,8 +1,9 @@
-<h1 align="center">
-  DragonSilicon
-</h1>
+<h1 align="center"><img src="assets/dragonsilicon-logo.svg" width="112" alt="DragonSilicon"><br>DragonSilicon</h1>
 
-<p align="center"><strong>Alpha 003 · Revival Edition</strong><br>ARM64 / ARM64e → x86-64 · UEFI research · DragonHub</p>
+<p align="center"><strong>0.6.0-alpha.23 — rebrand candidate</strong><br>ARM64 → x86-64 · Guest execution · DragonHub</p>
+
+> Alpha023 is a development candidate, not a verified release. See [current status](docs/ALPHA023.md) and [credits](CREDITS.md). The historical Alpha003 research notes below remain for continuity; their version and test results describe earlier revisions, not the Alpha023 candidate.
+
 
 <p align="center">
   <a href="https://github.com/HenricHuntsman/DragonSilicon/pull/2">Current development</a> ·
