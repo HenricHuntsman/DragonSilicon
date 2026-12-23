@@ -1,0 +1,2 @@
+# Earlier recovery material
+Historical Mac setup, Alpha003 backup/diagnostic/repair tools, Alpha004 reconciliation patch and test evidence from 22 December. Scripts were syntax checked but not executed. The test log's home account components were redacted; original evidence remains separately preserved. Use the recovered files at the root of the branch for the current Alpha013 source. Do not blindly apply the earlier patch to newer source or overwrite the existing compiler target tests. Private Kilo recovery tools and state are not published here.

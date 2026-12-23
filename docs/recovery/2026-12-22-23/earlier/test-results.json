@@ -1,0 +1,98 @@
+{
+  "checkpoint": "DragonSilicon-Alpha004-Rosetta-Full-Engine-20261222",
+  "host": {
+    "machine": "Apple M2 MacBook Air",
+    "os": "macOS 15.1.1",
+    "emulation": "Rosetta 2",
+    "test_target": "x86_64-apple-darwin",
+    "rust": "1.99.1"
+  },
+  "tests": {
+    "scheduled": 1944,
+    "passed": 1893,
+    "failed": 23,
+    "ignored": 28,
+    "filtered_out": 0,
+    "duration_sec": 239.57,
+    "executed_pass_pct": 98.8
+  },
+  "previous_targeted_aot_tests": {
+    "passed": 5,
+    "failed": 0
+  },
+  "groups": {
+    "checked_memory": [
+      "execution::checked_memory::tests::checked_low128_literal_entry_requires_context_and_preserves_full_fault_state",
+      "execution::checked_memory::tests::competing_native_llsc_workers_commit_every_increment_without_a_process_lock",
+      "execution::checked_memory::tests::concurrent_native_lse_and_llsc_share_alias_reservations_without_a_process_lock",
+      "execution::checked_memory::tests::native_checked_literals_preserve_all_state_memory_and_precise_fault_prefix",
+      "execution::checked_memory::tests::native_fault_keeps_prior_effects_and_exact_source_without_later_effects",
+      "execution::checked_memory::tests::native_ordered_release_acquire_publishes_ordinary_data_across_host_workers",
+      "execution::checked_memory::tests::native_ordered_source_features_sign_extension_and_raw_control_refusals_are_exact",
+      "execution::checked_memory::tests::native_ordinary_alias_writes_invalidate_reservations_even_after_aba",
+      "execution::checked_memory::tests::native_shared_atomic_fault_direction_prefix_and_failed_cas_invalidation_are_precise",
+      "execution::checked_memory::tests::same_value_writers_invalidate_alias_exclusives"
+    ],
+    "floating_point": [
+      "floating::arithmetic::tests::native::full_path_mixed_lanes_preserve_distinct_pairs_and_flush_or_reject_late_inputs",
+      "floating::arithmetic::tests::native::full_path_zeros_rounding_aliases_and_host_environment_match_completion",
+      "floating::minmax::tests::native::exceptional_active_lanes_and_enables_exit_before_any_effect",
+      "floating::minmax::tests::native::signed_zero_normal_and_infinite_selection_match_full_helper_state",
+      "floating::tests::fused_native::half_fma_forms_aliases_rounding_controls_and_host_environment",
+      "floating::tests::fused_native::half_fma_last_lane_rollback_and_enabled_exceptions_preserve_state",
+      "floating::tests::fused_native::half_fma_signed_random_lanes_and_controls_match_exact_integer_rounding"
+    ],
+    "sme_atomic_load16": [
+      "machine::engine::scalable::tests::every_sve_and_sme_form_of_the_sme_chips_runs_or_is_undefined"
+    ],
+    "scalable_process_memory": [
+      "system::process_memory::scalable::tests::checked_entry_owns_source_and_executes_same_snapshot_domain",
+      "system::process_memory::scalable::tests::checked_q16_translation_permission_order_and_prefix",
+      "system::process_memory::scalable::tests::helper_za_sp_and_feature_failures_precede_prefix",
+      "system::process_memory::scalable::tests::q16_native_aligned_residue8_and_other_residues",
+      "system::process_memory::scalable::tests::source_sca_and_lse2_requirements_decline_before_prefix"
+    ]
+  },
+  "mxcsr_pairs": [
+    {
+      "actual": 40896,
+      "expected": 32832,
+      "xor": 8064
+    },
+    {
+      "actual": 8064,
+      "expected": 0,
+      "xor": 8064
+    },
+    {
+      "actual": 65535,
+      "expected": 57471,
+      "xor": 8064
+    },
+    {
+      "actual": 65535,
+      "expected": 57471,
+      "xor": 8064
+    },
+    {
+      "actual": 8064,
+      "expected": 0,
+      "xor": 8064
+    },
+    {
+      "actual": 8064,
+      "expected": 0,
+      "xor": 8064
+    },
+    {
+      "actual": 8064,
+      "expected": 0,
+      "xor": 8064
+    }
+  ],
+  "source_log_sha256": "2055add239215099a4d3a660fde9f80539fa0b07493acab3680575db70cb25ea",
+  "notes": [
+    "Original log may include duplicated Terminal pastes after the full results.",
+    "These artifacts are evidence only; not a backup of the complete modified source tree."
+  ]
+}

@@ -1,0 +1,641 @@
+diff --git a/crates/stela-compiler/src/block.rs b/crates/stela-compiler/src/block.rs
+--- a/crates/stela-compiler/src/block.rs
++++ b/crates/stela-compiler/src/block.rs
+@@ -727,5 +727,5 @@
+     Ok(instructions)
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
+ mod tests;
+diff --git a/crates/stela-compiler/src/x86_64/amx_routine.rs b/crates/stela-compiler/src/x86_64/amx_routine.rs
+--- a/crates/stela-compiler/src/x86_64/amx_routine.rs
++++ b/crates/stela-compiler/src/x86_64/amx_routine.rs
+@@ -191,5 +191,5 @@
+     exits
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
+ mod tests;
+diff --git a/crates/stela-compiler/src/x86_64/amx_transfer.rs b/crates/stela-compiler/src/x86_64/amx_transfer.rs
+--- a/crates/stela-compiler/src/x86_64/amx_transfer.rs
++++ b/crates/stela-compiler/src/x86_64/amx_transfer.rs
+@@ -450,5 +450,5 @@
+     super::block::direct_exit_with(&mut asm, slow.pc, ExitKind::Amx);
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
+ mod tests;
+diff --git a/crates/stela-compiler/src/x86_64/asm/vector_extensions.rs b/crates/stela-compiler/src/x86_64/asm/vector_extensions.rs
+--- a/crates/stela-compiler/src/x86_64/asm/vector_extensions.rs
++++ b/crates/stela-compiler/src/x86_64/asm/vector_extensions.rs
+@@ -1376,10 +1376,10 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
+ mod scalable_tests;
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
+ mod tests {
+     use super::*;
+ 
+diff --git a/crates/stela-compiler/src/x86_64/block.rs b/crates/stela-compiler/src/x86_64/block.rs
+--- a/crates/stela-compiler/src/x86_64/block.rs
++++ b/crates/stela-compiler/src/x86_64/block.rs
+@@ -2663,9 +2663,9 @@
+ mod flag_cost_tests;
+ #[cfg(test)]
+ mod host_cost;
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
+ mod lazy_flags_tests;
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
+ mod tests;
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
+ mod vector_cache_tests;
+diff --git a/crates/stela-compiler/src/x86_64/ordered.rs b/crates/stela-compiler/src/x86_64/ordered.rs
+--- a/crates/stela-compiler/src/x86_64/ordered.rs
++++ b/crates/stela-compiler/src/x86_64/ordered.rs
+@@ -311,7 +311,7 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
+ mod tests {
+     use super::*;
+     use crate::x86_64::MemoryChecks;
+diff --git a/crates/stela-compiler/src/x86_64/pinned.rs b/crates/stela-compiler/src/x86_64/pinned.rs
+--- a/crates/stela-compiler/src/x86_64/pinned.rs
++++ b/crates/stela-compiler/src/x86_64/pinned.rs
+@@ -597,7 +597,7 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
+ mod tests {
+     use super::*;
+ 
+diff --git a/crates/stela-compiler/src/x86_64/register_read.rs b/crates/stela-compiler/src/x86_64/register_read.rs
+--- a/crates/stela-compiler/src/x86_64/register_read.rs
++++ b/crates/stela-compiler/src/x86_64/register_read.rs
+@@ -1773,7 +1773,7 @@
+     Thunk::new(code, Some(next), None)
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
+ mod tests {
+     use super::*;
+     use crate::Anchor;
+diff --git a/crates/stela-compiler/src/x86_64/simd/sha3.rs b/crates/stela-compiler/src/x86_64/simd/sha3.rs
+--- a/crates/stela-compiler/src/x86_64/simd/sha3.rs
++++ b/crates/stela-compiler/src/x86_64/simd/sha3.rs
+@@ -142,7 +142,7 @@
+     commit(code, operand.destination, RESULT);
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
+ mod tests {
+     use super::*;
+     use alloc::vec;
+diff --git a/crates/stela-compiler/src/x86_64/simd/sha512.rs b/crates/stela-compiler/src/x86_64/simd/sha512.rs
+--- a/crates/stela-compiler/src/x86_64/simd/sha512.rs
++++ b/crates/stela-compiler/src/x86_64/simd/sha512.rs
+@@ -389,7 +389,7 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
+ mod tests {
+     use super::*;
+     use crate::{
+diff --git a/crates/stela-compiler/src/x86_64/simd/shifts.rs b/crates/stela-compiler/src/x86_64/simd/shifts.rs
+--- a/crates/stela-compiler/src/x86_64/simd/shifts.rs
++++ b/crates/stela-compiler/src/x86_64/simd/shifts.rs
+@@ -1368,5 +1368,5 @@
+     );
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64", any(target_os = "macos", target_os = "linux")))]
+ mod tests;
+diff --git a/crates/stela-dev/src/input.rs b/crates/stela-dev/src/input.rs
+--- a/crates/stela-dev/src/input.rs
++++ b/crates/stela-dev/src/input.rs
+@@ -335,6 +335,7 @@
+         );
+     }
+ 
++    #[cfg(target_arch = "x86_64")]
+     #[test]
+     fn memory_inputs_are_bounded() -> Result<()> {
+         let folder = tempfile::tempdir()?;
+diff --git a/crates/stela-driver-base/src/lib.rs b/crates/stela-driver-base/src/lib.rs
+--- a/crates/stela-driver-base/src/lib.rs
++++ b/crates/stela-driver-base/src/lib.rs
+@@ -204,7 +204,7 @@
+         // SAFETY: RDTSC has no memory effects; x86-64 always has it.
+         return unsafe { core::arch::x86_64::_rdtsc() };
+         #[cfg(not(target_arch = "x86_64"))]
+-        unreachable!("the time-stamp counter read outside x86-64")
++        return 0;
+     }
+ 
+     fn duration_ticks(&self, microseconds: u64) -> Result<u64, ClockError> {
+@@ -420,11 +420,21 @@
+     /// The raw counter moved by this thread's offset; the raw counter
+     /// itself on every other test thread.
+     fn corrected() -> u64 {
++        raw_counter().wrapping_add(OFFSET.with(core::cell::Cell::get))
++    }
++
++    #[cfg(target_arch = "x86_64")]
++    fn raw_counter() -> u64 {
+         // SAFETY: RDTSC has no memory effects; x86-64 always has it.
+-        let raw = unsafe { core::arch::x86_64::_rdtsc() };
+-        raw.wrapping_add(OFFSET.with(core::cell::Cell::get))
+-    }
+-
++        unsafe { core::arch::x86_64::_rdtsc() }
++    }
++
++    #[cfg(not(target_arch = "x86_64"))]
++    fn raw_counter() -> u64 {
++        0
++    }
++
++    #[cfg(target_arch = "x86_64")]
+     #[test]
+     fn the_clock_reads_the_platforms_counter_where_one_is_named() {
+         // Seconds at any real rate: a raw read would stay far below it.
+diff --git a/crates/stela-driver-base/src/test_clock.rs b/crates/stela-driver-base/src/test_clock.rs
+--- a/crates/stela-driver-base/src/test_clock.rs
++++ b/crates/stela-driver-base/src/test_clock.rs
+@@ -36,13 +36,23 @@
+     STATE.with(|state| {
+         let mut current = state.get();
+         if current.guards == 0 {
+-            // SAFETY: RDTSC has no memory effects; x86-64 always has it.
+-            current.now = current.now.max(unsafe { core::arch::x86_64::_rdtsc() });
++            current.now = current.now.max(initial_counter());
+         }
+         current.guards += 1;
+         state.set(current);
+     });
+     Guard(PhantomData)
++}
++
++#[cfg(target_arch = "x86_64")]
++fn initial_counter() -> u64 {
++    // SAFETY: RDTSC has no memory effects; x86-64 always has it.
++    unsafe { core::arch::x86_64::_rdtsc() }
++}
++
++#[cfg(not(target_arch = "x86_64"))]
++fn initial_counter() -> u64 {
++    0
+ }
+ 
+ /// Advance an active fixture clock by a calibrated interval.
+diff --git a/crates/stela-driver-storage/src/rtsx/tests.rs b/crates/stela-driver-storage/src/rtsx/tests.rs
+--- a/crates/stela-driver-storage/src/rtsx/tests.rs
++++ b/crates/stela-driver-storage/src/rtsx/tests.rs
+@@ -438,8 +438,15 @@
+     /// The counter the host's clock reads, virtual under `test_clock`.
+     fn ticks() -> u64 {
+         crate::test_clock::read().unwrap_or_else(|| {
+-            // SAFETY: RDTSC has no memory effects; x86-64 always has it.
+-            unsafe { core::arch::x86_64::_rdtsc() }
++            #[cfg(target_arch = "x86_64")]
++            {
++                // SAFETY: RDTSC has no memory effects; x86-64 always has it.
++                unsafe { core::arch::x86_64::_rdtsc() }
++            }
++            #[cfg(not(target_arch = "x86_64"))]
++            {
++                0u64
++            }
+         })
+     }
+     fn low_voltage_phy(&self) -> u16 {
+diff --git a/crates/stela-engine/src/blocks/aot.rs b/crates/stela-engine/src/blocks/aot.rs
+--- a/crates/stela-engine/src/blocks/aot.rs
++++ b/crates/stela-engine/src/blocks/aot.rs
+@@ -191,7 +191,7 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests {
+     //! Loading real compiler artifacts.
+     use super::*;
+diff --git a/crates/stela-engine/src/floating.rs b/crates/stela-engine/src/floating.rs
+--- a/crates/stela-engine/src/floating.rs
++++ b/crates/stela-engine/src/floating.rs
+@@ -362,5 +362,5 @@
+     Ok(())
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests;
+diff --git a/crates/stela-engine/src/floating/tests.rs b/crates/stela-engine/src/floating/tests.rs
+--- a/crates/stela-engine/src/floating/tests.rs
++++ b/crates/stela-engine/src/floating/tests.rs
+@@ -1458,6 +1458,8 @@
+ 
+ #[cfg(all(feature = "std", target_arch = "x86_64"))]
+ mod changed_native;
++#[cfg(all(feature = "std", target_arch = "x86_64"))]
+ mod fused_native;
++#[cfg(all(feature = "std", target_arch = "x86_64"))]
+ mod half_conversion_native;
+ mod traps;
+diff --git a/crates/stela-engine/src/machine/engine/board.rs b/crates/stela-engine/src/machine/engine/board.rs
+--- a/crates/stela-engine/src/machine/engine/board.rs
++++ b/crates/stela-engine/src/machine/engine/board.rs
+@@ -37,7 +37,7 @@
+ use stela_compiler::x86_64::chain::{self, LookupTable, TableReader};
+ 
+ mod ring;
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests;
+ 
+ #[cfg(test)]
+diff --git a/crates/stela-engine/src/machine/engine/parallel/tests.rs b/crates/stela-engine/src/machine/engine/parallel/tests.rs
+--- a/crates/stela-engine/src/machine/engine/parallel/tests.rs
++++ b/crates/stela-engine/src/machine/engine/parallel/tests.rs
+@@ -3449,6 +3449,7 @@
+ /// in any state and across derived state changes, and exits to the engine
+ /// once a post or an open code page cell leaves it something to complete;
+ /// the engine's DSB completes that and reopens the native path.
++#[cfg(target_arch = "x86_64")]
+ #[test]
+ fn native_dsb_completes_only_without_outstanding_maintenance() {
+     use super::super::mirrors::{BARRIER, CODE_PAGE};
+diff --git a/crates/stela-engine/src/machine/engine/scalable.rs b/crates/stela-engine/src/machine/engine/scalable.rs
+--- a/crates/stela-engine/src/machine/engine/scalable.rs
++++ b/crates/stela-engine/src/machine/engine/scalable.rs
+@@ -858,5 +858,5 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests;
+diff --git a/crates/stela-engine/src/machine/engine/shared_memory.rs b/crates/stela-engine/src/machine/engine/shared_memory.rs
+--- a/crates/stela-engine/src/machine/engine/shared_memory.rs
++++ b/crates/stela-engine/src/machine/engine/shared_memory.rs
+@@ -430,5 +430,5 @@
+         Ok(())
+     }
+ }
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests;
+diff --git a/crates/stela-engine/src/machine/engine/shared_memory/controls.rs b/crates/stela-engine/src/machine/engine/shared_memory/controls.rs
+--- a/crates/stela-engine/src/machine/engine/shared_memory/controls.rs
++++ b/crates/stela-engine/src/machine/engine/shared_memory/controls.rs
+@@ -218,7 +218,7 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ pub(super) mod tests {
+     use super::*;
+     use {
+diff --git a/crates/stela-engine/src/machine/engine/shared_memory/exclusive.rs b/crates/stela-engine/src/machine/engine/shared_memory/exclusive.rs
+--- a/crates/stela-engine/src/machine/engine/shared_memory/exclusive.rs
++++ b/crates/stela-engine/src/machine/engine/shared_memory/exclusive.rs
+@@ -242,7 +242,7 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests {
+     use super::*;
+     use stela_compiler::context::memory::{
+@@ -273,6 +273,7 @@
+             ..ExclusiveData::default()
+         }
+     }
++    #[cfg(target_arch = "x86_64")]
+     #[test]
+     fn prepared_adapter_keeps_dense_w_pairs_and_every_scalar_width_exact() {
+         for (bytes, pair) in [(1, false), (2, false), (4, false), (8, false), (8, true)] {
+@@ -324,6 +325,7 @@
+             assert_eq!(actual, expected);
+         }
+     }
++    #[cfg(target_arch = "x86_64")]
+     #[test]
+     fn reached_readonly_fault_keeps_private_payload_pc_access_and_all_ram_bytes() {
+         let (mut machine, ram, events) = super::super::tests::machine();
+diff --git a/crates/stela-engine/src/machine/engine/shared_memory/host.rs b/crates/stela-engine/src/machine/engine/shared_memory/host.rs
+--- a/crates/stela-engine/src/machine/engine/shared_memory/host.rs
++++ b/crates/stela-engine/src/machine/engine/shared_memory/host.rs
+@@ -465,7 +465,7 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ pub(in crate::machine::engine::shared_memory) mod tests {
+     use super::*;
+     use crate::machine::{
+diff --git a/crates/stela-engine/src/machine/engine/shared_memory/lifecycle.rs b/crates/stela-engine/src/machine/engine/shared_memory/lifecycle.rs
+--- a/crates/stela-engine/src/machine/engine/shared_memory/lifecycle.rs
++++ b/crates/stela-engine/src/machine/engine/shared_memory/lifecycle.rs
+@@ -83,5 +83,5 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests;
+diff --git a/crates/stela-engine/src/machine/engine/shared_memory/native_run.rs b/crates/stela-engine/src/machine/engine/shared_memory/native_run.rs
+--- a/crates/stela-engine/src/machine/engine/shared_memory/native_run.rs
++++ b/crates/stela-engine/src/machine/engine/shared_memory/native_run.rs
+@@ -1317,5 +1317,5 @@
+     Ok(observation.expect("successful recovery consumed actual returned payload"))
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests;
+diff --git a/crates/stela-engine/src/machine/engine/shared_memory/native_run/access.rs b/crates/stela-engine/src/machine/engine/shared_memory/native_run/access.rs
+--- a/crates/stela-engine/src/machine/engine/shared_memory/native_run/access.rs
++++ b/crates/stela-engine/src/machine/engine/shared_memory/native_run/access.rs
+@@ -85,5 +85,5 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests;
+diff --git a/crates/stela-engine/src/machine/engine/shared_memory/native_run/source.rs b/crates/stela-engine/src/machine/engine/shared_memory/native_run/source.rs
+--- a/crates/stela-engine/src/machine/engine/shared_memory/native_run/source.rs
++++ b/crates/stela-engine/src/machine/engine/shared_memory/native_run/source.rs
+@@ -160,9 +160,10 @@
+     matches!(word & 0xffe0_001f, 0xd420_0000 | 0xd440_0000)
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests {
+     use super::*;
++    #[cfg(target_arch = "x86_64")]
+     #[test]
+     fn guarded_instruction_fetch_uses_the_same_canonical_descriptor_and_source_bytes() {
+         let (mut machine, ram, events) = super::super::super::tests::machine();
+@@ -204,6 +205,7 @@
+         ));
+     }
+ 
++    #[cfg(target_arch = "x86_64")]
+     #[test]
+     fn normal_fetch_hints_keep_exact_bytes_guard_and_tagged_refusal() {
+         let (mut machine, ram, events) = super::super::super::tests::machine();
+@@ -285,7 +287,7 @@
+             assert_eq!(target_accepts(0xd503_233f, btype, 1 << 36, 1), btype != 3);
+         }
+     }
+-    #[cfg(feature = "native-profile")]
++    #[cfg(all(feature = "native-profile", target_arch = "x86_64"))]
+     #[test]
+     fn execute_profile_counts_real_descriptor_attempts_and_declined_staging() {
+         let (mut machine, ram, events) = super::super::super::tests::machine();
+diff --git a/crates/stela-engine/src/machine/engine/shared_memory/native_run/source/translation.rs b/crates/stela-engine/src/machine/engine/shared_memory/native_run/source/translation.rs
+--- a/crates/stela-engine/src/machine/engine/shared_memory/native_run/source/translation.rs
++++ b/crates/stela-engine/src/machine/engine/shared_memory/native_run/source/translation.rs
+@@ -123,7 +123,7 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests {
+     use super::*;
+     use alloc::sync::Arc;
+diff --git a/crates/stela-engine/src/machine/engine/shared_memory/policy.rs b/crates/stela-engine/src/machine/engine/shared_memory/policy.rs
+--- a/crates/stela-engine/src/machine/engine/shared_memory/policy.rs
++++ b/crates/stela-engine/src/machine/engine/shared_memory/policy.rs
+@@ -450,5 +450,5 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ pub(super) mod tests;
+diff --git a/crates/stela-engine/src/machine/engine/shared_memory/policy/tlb.rs b/crates/stela-engine/src/machine/engine/shared_memory/policy/tlb.rs
+--- a/crates/stela-engine/src/machine/engine/shared_memory/policy/tlb.rs
++++ b/crates/stela-engine/src/machine/engine/shared_memory/policy/tlb.rs
+@@ -225,5 +225,5 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests;
+diff --git a/crates/stela-engine/src/machine/engine/shared_memory/scheduler.rs b/crates/stela-engine/src/machine/engine/shared_memory/scheduler.rs
+--- a/crates/stela-engine/src/machine/engine/shared_memory/scheduler.rs
++++ b/crates/stela-engine/src/machine/engine/shared_memory/scheduler.rs
+@@ -909,7 +909,7 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests {
+     use super::*;
+ 
+@@ -967,6 +967,7 @@
+             ));
+         }
+     }
++    #[cfg(target_arch = "x86_64")]
+     #[test]
+     fn refused_source_clear_does_not_retire_or_change_the_cpu_prefix() {
+         let (mut machine, ram, events) = super::super::tests::machine();
+diff --git a/crates/stela-engine/src/machine/engine/tests.rs b/crates/stela-engine/src/machine/engine/tests.rs
+--- a/crates/stela-engine/src/machine/engine/tests.rs
++++ b/crates/stela-engine/src/machine/engine/tests.rs
+@@ -300,7 +300,7 @@
+     fn memory_low(&self) -> bool {
+         self.memory_low
+     }
+-    #[cfg(host_memory)]
++    #[cfg(all(host_memory, target_arch = "x86_64"))]
+     fn context_entry(&mut self, code: NativeCode) -> Option<usize> {
+         // Context leaves run: they touch only the state, the context and
+         // the memory service.
+@@ -7878,6 +7878,7 @@
+ /// SEVL and a WFE that finds an event set complete natively on the event
+ /// register in any state and across derived state changes; a WFE that finds
+ /// it clear exits for the engine to wait.
++#[cfg(target_arch = "x86_64")]
+ #[test]
+ fn event_instructions_complete_natively_on_the_event_register() {
+     const ADD: u32 = 0x9100_0400; // add x0, x0, #1
+@@ -7932,6 +7933,7 @@
+ /// CLREX completes natively on the frame's monitor while the engine holds
+ /// none of its own, in any state; with an engine monitor it exits for the
+ /// engine to clear it.
++#[cfg(target_arch = "x86_64")]
+ #[test]
+ fn clrex_completes_natively_while_the_monitor_lives_in_the_frame() {
+     use crate::machine::cpu::{RESERVATION_GRANULE, Reservation};
+@@ -9916,11 +9918,15 @@
+ 
+ mod arena;
+ mod context_id;
++#[cfg(target_arch = "x86_64")]
+ mod cycles_native;
+ mod exits;
++#[cfg(target_arch = "x86_64")]
+ mod fast_ipi_native;
+ mod floating_point_traps;
++#[cfg(target_arch = "x86_64")]
+ mod instructions_native;
++#[cfg(target_arch = "x86_64")]
+ mod native_exceptions;
+ mod one_sided;
+ mod permission_kept;
+@@ -9934,6 +9940,7 @@
+ mod table_base;
+ mod tagged;
+ mod thread_switch;
++#[cfg(target_arch = "x86_64")]
+ mod timer_native;
+ 
+ #[test]
+diff --git a/crates/stela-engine/src/machine/identification.rs b/crates/stela-engine/src/machine/identification.rs
+--- a/crates/stela-engine/src/machine/identification.rs
++++ b/crates/stela-engine/src/machine/identification.rs
+@@ -1605,5 +1605,5 @@
+         .collect()
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests;
+diff --git a/crates/stela-engine/src/memory/binding/lifecycle.rs b/crates/stela-engine/src/memory/binding/lifecycle.rs
+--- a/crates/stela-engine/src/memory/binding/lifecycle.rs
++++ b/crates/stela-engine/src/memory/binding/lifecycle.rs
+@@ -163,5 +163,5 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests;
+diff --git a/crates/stela-engine/src/memory/domain/session.rs b/crates/stela-engine/src/memory/domain/session.rs
+--- a/crates/stela-engine/src/memory/domain/session.rs
++++ b/crates/stela-engine/src/memory/domain/session.rs
+@@ -78,7 +78,7 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests {
+     use super::*;
+     use crate::memory::policy::{LowerAddressProfile, MemoryControls, TagCheckFaultMode};
+diff --git a/crates/stela-engine/src/memory/policy.rs b/crates/stela-engine/src/memory/policy.rs
+--- a/crates/stela-engine/src/memory/policy.rs
++++ b/crates/stela-engine/src/memory/policy.rs
+@@ -449,5 +449,5 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests;
+diff --git a/crates/stela-engine/src/memory/system_ram.rs b/crates/stela-engine/src/memory/system_ram.rs
+--- a/crates/stela-engine/src/memory/system_ram.rs
++++ b/crates/stela-engine/src/memory/system_ram.rs
+@@ -528,5 +528,5 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests;
+diff --git a/crates/stela-engine/src/platform/cpu.rs b/crates/stela-engine/src/platform/cpu.rs
+--- a/crates/stela-engine/src/platform/cpu.rs
++++ b/crates/stela-engine/src/platform/cpu.rs
+@@ -5,9 +5,16 @@
+     target.supported()
+ }
+ /// Tests also run blocks on the instructions the host's SIGILL models provide.
+-#[cfg(all(feature = "std", test))]
++#[cfg(all(feature = "std", test, target_arch = "x86_64"))]
+ pub(crate) fn admitted(target: stela_compiler::TargetCpu) -> bool {
+     stela_compiler::x86_64::modeled::host().supports(target)
++}
++/// On non-x86_64 hosts in tests, admit the baseline configuration target so
++/// test fixtures can construct domains; actual native execution paths are
++/// gated on x86_64 elsewhere.
++#[cfg(all(feature = "std", test, not(target_arch = "x86_64")))]
++pub(crate) fn admitted(target: stela_compiler::TargetCpu) -> bool {
++    target == stela_compiler::TargetCpu::Baseline
+ }
+ /// The freestanding build admits no host execution boundary.
+ #[cfg(not(feature = "std"))]
+diff --git a/crates/stela-engine/src/scalable/block.rs b/crates/stela-engine/src/scalable/block.rs
+--- a/crates/stela-engine/src/scalable/block.rs
++++ b/crates/stela-engine/src/scalable/block.rs
+@@ -254,5 +254,5 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests;
+diff --git a/crates/stela-engine/src/system/process_memory.rs b/crates/stela-engine/src/system/process_memory.rs
+--- a/crates/stela-engine/src/system/process_memory.rs
++++ b/crates/stela-engine/src/system/process_memory.rs
+@@ -709,5 +709,5 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests;
+diff --git a/crates/stela-engine/src/system/process_memory/extended_controls.rs b/crates/stela-engine/src/system/process_memory/extended_controls.rs
+--- a/crates/stela-engine/src/system/process_memory/extended_controls.rs
++++ b/crates/stela-engine/src/system/process_memory/extended_controls.rs
+@@ -229,5 +229,5 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests;
+diff --git a/crates/stela-engine/src/system/process_memory/pointer.rs b/crates/stela-engine/src/system/process_memory/pointer.rs
+--- a/crates/stela-engine/src/system/process_memory/pointer.rs
++++ b/crates/stela-engine/src/system/process_memory/pointer.rs
+@@ -121,7 +121,7 @@
+     }
+ }
+ 
+-#[cfg(test)]
++#[cfg(all(test, target_arch = "x86_64"))]
+ mod tests {
+     //! FEAT_CPA2 controls.
+     use super::*;

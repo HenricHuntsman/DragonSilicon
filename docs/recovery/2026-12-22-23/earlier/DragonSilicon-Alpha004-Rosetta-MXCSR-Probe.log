@@ -1,0 +1,4 @@
+Initial MXCSR: 0x1f80
+Requested 0x1f80 -> Read 0x1f80 : MATCH
+Requested 0x0000 -> Read 0x1f80 : DIFFERENT
+Requested 0x9f80 -> Read 0x9f80 : MATCH
