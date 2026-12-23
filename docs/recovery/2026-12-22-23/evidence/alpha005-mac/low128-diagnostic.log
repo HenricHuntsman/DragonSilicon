@@ -1,0 +1,8 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.15s
+     Running unittests src/lib.rs (target/x86_64-apple-darwin/debug/deps/stela_engine-684e6a30d9d8b181)
+
+running 1 test
+test execution::checked_memory::tests::checked_low128_literal_entry_requires_context_and_preserves_full_fault_state ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1943 filtered out; finished in 0.00s
+
