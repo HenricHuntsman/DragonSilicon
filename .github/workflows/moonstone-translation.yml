@@ -1,0 +1,80 @@
+name: Moonstone ARM64 translation lab
+
+on:
+  pull_request:
+    paths:
+      - 'research/moonstone-arm64/**'
+      - '.github/workflows/moonstone-translation.yml'
+      - 'crates/stela-dev/**'
+      - 'crates/stela-compiler/**'
+      - 'crates/stela-engine/**'
+      - 'crates/stela-loader/**'
+      - 'Cargo.lock'
+      - 'rust-toolchain.toml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_BUILD_JOBS: "2"
+
+jobs:
+  qualify:
+    name: ELF inspection and trusted ARM64 differential tests
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+
+      - name: ELF planner unit tests
+        run: python3 -m unittest discover -s research/moonstone-arm64 -v
+
+      - name: Install LLVM 21 and QEMU reference
+        run: |
+          set -euo pipefail
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
+          release="$(lsb_release -cs)"
+          echo "deb https://apt.llvm.org/$release/ llvm-toolchain-$release-21 main" | sudo tee /etc/apt/sources.list.d/llvm-21.list
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends clang-21 llvm-21 qemu-user
+          echo /usr/lib/llvm-21/bin >> "$GITHUB_PATH"
+          qemu-aarch64 --version
+
+      - name: Build DragonSilicon development engine
+        id: engine
+        run: |
+          rustup toolchain install
+          rustc --version
+          clang --version | head -1
+          cargo build --locked -p stela-dev
+
+      - name: Compile ARM64 fixtures and compare native results with QEMU
+        run: |
+          python3 research/moonstone-arm64/moonstone_lab.py qualify \
+            --engine target/debug/stela-dev \
+            --out "$RUNNER_TEMP/moonstone-qualification"
+
+      - name: Engine, compiler, loader and CLI regression tests
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: cargo test --locked --no-fail-fast -p stela-dev -p stela-compiler -p stela-engine -p stela-loader
+
+      - name: Upload synthetic fixture evidence
+        if: ${{ always() && steps.engine.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: moonstone-arm64-qualification-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/moonstone-qualification/qualification.json
+            ${{ runner.temp }}/moonstone-qualification/*/fixture.elf
+            ${{ runner.temp }}/moonstone-qualification/*/aot/native.bin
+            ${{ runner.temp }}/moonstone-qualification/*/aot/manifest.json
+          retention-days: 7
+          if-no-files-found: warn
