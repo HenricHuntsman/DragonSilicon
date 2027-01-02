@@ -511,3 +511,41 @@ namespaces; RELRO; Bionic TLS; descriptor table/path namespace and thread,
 signal and futex semantics; ARM32 and x86-32 ABI qualification; actual target
 VM kernel/modules, Binder, init, SELinux, ART and graphics. Preserve verified
 boot and security checks. None is implied by a clean inventory or fixture run.
+
+## Alpha012 — versioned symbols and bounded leaf stack ABI
+
+The non-executing reference linker checks bounded GNU version symbol, definition
+and requirement tables (including name hashes and declared dependency identity).
+It chooses exact named versions for explicit imports; unversioned imports may
+only select non-hidden/default definitions. It rejects ambiguous matches,
+malformed metadata, unsupported weak version requirements and absolute symbols
+other than exact GNU version markers. It records symbol/version on relocations.
+It does not implement general loader/interposition semantics, TLS, initialization
+callbacks, IFUNC, Bionic or arbitrary external native execution.
+
+The raw little-endian ARM64 lift accepts one canonical leaf frame (16–128 bytes,
+multiple of 16), matching restoration immediately before every RET, and aligned
+64-bit SP-relative unsigned immediate STR/LDR in the allocated frame. Forward
+branches cannot skip restoration; loads require definitely initialized slots on
+all incoming paths. The portable C result supports only up to four integer
+arguments (guest x0–x3, return x0) and compiler-selected host C ABI. No arbitrary
+guest pointers, external calls, saved-register frames, floating-point/vector
+ABI, stack arguments, or full ELF-to-ELF translation. The Rust checked-memory
+suite independently exercises the two fixed stack bodies, with RET replaced by
+a branch to an explicit engine boundary; their source and native identities
+are recorded. It does not execute untrusted recovery binaries.
+
+Reproduce from repo root:
+
+    python3 -m unittest discover -s research/moonstone-arm64 -v
+    D=$(mktemp -d); python3 research/moonstone-arm64/moonstone_dynlink_qualify.py --out "$D/elf" --hash-style gnu --relro --versioned
+    python3 research/moonstone-arm64/moonstone_binary_ir.py qualify --out "$D/lift" --qemu qemu-aarch64
+    cargo test --locked -p stela-engine --lib moonstone_checked_memory_stack_abi_roundtrip -- --nocapture
+
+The hosted cross-link lane uses clang-21/lld and llvm-nm-21. The Mac lane runs
+the same portable fixtures on its actual runner architecture; that is not
+Rosetta or macOS Android boot verification. See BOOT-ACCEPTANCE-ALPHA012.md for
+the separate actual Moonstone guest gate and skip classifications.
+
+References: [LSB ELF symbol versioning](https://refspecs.linuxbase.org/LSB_3.0.0/LSB-PDA/LSB-PDA/symversion.html);
+[Arm AAPCS64](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst).
