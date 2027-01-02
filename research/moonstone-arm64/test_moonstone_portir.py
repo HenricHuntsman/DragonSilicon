@@ -141,5 +141,48 @@ class Repair(unittest.TestCase):
             self.assertFalse(r["full_equivalence_verified"])
 
 
+
+
+class PortIRV2(unittest.TestCase):
+    def test_partial_store_preserves_neighbors(self):
+        p=ir.prog(64,2,[["memstore",0,8,0],["memstore",2,2,1],
+                        ["memload",0,0,8],["ret",0]],version=2)
+        self.assertEqual(ir.evaluate(p,[0x1122334455667788,0xaabb]),0x11223344aabb7788)
+        self.assertIn("(uint8_t)",ir.emit_c(p))
+
+    def test_split_initialization(self):
+        p=ir.prog(64,2,[["memstore",0,4,0],["memstore",4,4,1],
+                        ["memload",0,0,8],["ret",0]],version=2)
+        self.assertEqual(ir.evaluate(p,[0x89abcdef,0x12345678]),0x1234567889abcdef)
+
+    def test_missing_and_join_bytes_rejected(self):
+        for code in (
+            [["memstore",0,4,0],["memload",0,0,8],["ret",0]],
+            [["eqz",0,3],["memstore",0,8,0],["jmp",4],["memstore",0,4,0],
+             ["memload",0,0,8],["ret",0]],
+        ):
+            with self.subTest(code=code),self.assertRaisesRegex(ElfError,"uninitialized memory"):
+                ir.validate(ir.prog(64,1,code,version=2))
+
+    def test_invalid_width_alignment_extent_and_schema(self):
+        for off,width in ((127,2),(1,4),(-1,1),(128,1),(0,3),(0,True)):
+            with self.subTest(off=off,width=width),self.assertRaises(ElfError):
+                ir.validate(ir.prog(64,1,[["memstore",off,width,0],["ret",0]],version=2))
+        with self.assertRaises(ElfError):
+            ir.validate(ir.prog(64,1,[["memstore",0,1,0],["ret",0]]))
+        with self.assertRaises(ElfError):
+            ir.validate(ir.prog(32,1,[["ret",0]],version=2))
+        with self.assertRaises(ElfError):
+            ir.validate(ir.prog(64,1,[["store",0,0],["ret",0]],version=2))
+        with self.assertRaises(ElfError):
+            ir.validate(ir.prog(64,9,[["ret",0]],version=2))
+
+    def test_w_register_result(self):
+        p=ir.prog(64,1,[["insert16",0,0x1234,16,32],["ret",0]],version=2)
+        self.assertEqual(ir.evaluate(p,[0xffffffffffaa5678]),0x12345678)
+        self.assertEqual(ir.evaluate(ir.prog(64,1,[["low32",0,0],["ret",0]],version=2),
+                                     [0xffff000012345678]),0x12345678)
+
+
 if __name__=="__main__":
     unittest.main()

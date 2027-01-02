@@ -17,8 +17,8 @@ class BinaryLiftTest(unittest.TestCase):
         with self.assertRaisesRegex(ElfError,"uninitialized"):
             m.lift(words([0x8b010000,m.RET]),1)
     def test_disallowed_registers_and_opcodes(self):
-        for w in (0x910003e0,0x8b070000,0x8b010007,0x2a010000,0x8b010400,
-                  0xab010000,0x14000000,0x94000001,0xd4000001,0xf9400000,0xd65f0000,0xf2800000):
+        for w in (0x910003e0,0x8b080000,0x8b010008,0x2a210000,0x8b010400,
+                  0xab010000,0x14000000,0x94000001,0xd4000001,0xf9400000,0xd65f0000,0x72c00000):
             with self.subTest(w=hex(w)),self.assertRaises(ElfError):
                 m.lift(words([w,m.RET]),2)
     def test_extent(self):
@@ -61,7 +61,7 @@ class BinaryLiftTest(unittest.TestCase):
         self.assertEqual(m.evaluate(ir,[3]),5)
     def test_branch_targets_invalid(self):
         for w in (0x14000000,0x17ffffff,0x14000003,0xb4000000,0xb4ffffe0,0xb4000060,
-                  0x34000020,0xb400003f):
+                  0x34000000,0xb400003f):
             with self.subTest(w=hex(w)),self.assertRaises(ElfError):
                 m.lift(words([w,m.RET]),1)
     def test_branch_requires_all_paths_initialized(self):
@@ -88,3 +88,24 @@ class BinaryLiftTest(unittest.TestCase):
     def test_stack_join_initialization(self):
         with self.assertRaisesRegex(ElfError,"uninitialized memory"):
             m.lift(words([0xd10043ff,0xb4000040,0xf90003e0,0xf94003e0,0x910043ff,m.RET]),1)
+
+    def test_byte_initialization_and_frame_bounds(self):
+        for raw in (
+            [0xd10043ff,0xb90003e0,0xf94003e0,0x910043ff,m.RET],
+            [0xd10043ff,0x390043e0,0x910043ff,m.RET],
+            [0xd10043ff,0xf90003e0,0xb94013e0,0x910043ff,m.RET],
+            [0xd10043ff,0xb4000040,0x390003e1,0x394003e0,0x910043ff,m.RET],
+        ):
+            with self.subTest(raw=raw),self.assertRaises(ElfError):
+                m.lift(words(raw),2)
+
+    def test_move_keep_requires_initialized_register(self):
+        with self.assertRaisesRegex(ElfError,"uninitialized"):
+            m.lift(words([0xf2800000,m.RET]),0)
+
+    def test_full_width_oracle_arguments(self):
+        raw=words([0x8b070000,m.RET])
+        elf=m.oracle_elf(raw,[0x1000200030004,0,0,0,0,0,0,9])
+        insn=list(struct.iter_unpack("<I",elf[OFFSET:OFFSET+44]))
+        self.assertEqual(insn[:4],[(0xd2800080,),(0xf2a00060,),(0xf2c00040,),(0xf2e00020,)])
+        self.assertEqual(insn[-1],(0xd2800127,))

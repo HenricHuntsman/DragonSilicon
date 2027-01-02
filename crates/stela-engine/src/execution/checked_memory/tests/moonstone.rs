@@ -278,3 +278,80 @@ fn moonstone_checked_memory_stack_abi_roundtrip() {
         );
     }
 }
+
+#[test]
+fn moonstone_checked_memory_mixed_width_abi() {
+    // Alpha013 stack_mixed_overwrite: overwrite only the upper little-endian
+    // word, then load the complete doubleword. RET replaced with B_NEXT.
+    let body = [
+        0xd100_43ff,
+        0xf900_03e0,
+        0xb900_07e1,
+        0xf940_03e0,
+        0x9100_43ff,
+        B_NEXT,
+    ];
+    let domain = domain();
+    let mut worker = Worker::new(&domain);
+    let native = compile_at(PC, &body);
+    let mut thread = ThreadState {
+        pc: PC,
+        registers: GuestState::default(),
+    };
+    thread.registers.x[0] = 0x1122_3344_5566_7788;
+    thread.registers.x[1] = 0xffff_ffff_aabb_ccdd;
+    thread.registers.sp = DATA + 16;
+    let before = thread.registers.clone();
+    run_at(&mut worker, &native, &mut thread);
+    assert_eq!(thread.pc.0, PC.0 + body.len() as u64 * 4);
+    assert_eq!(thread.registers.x[0], 0xaabb_ccdd_5566_7788);
+    assert_eq!(thread.registers.sp, before.sp);
+    assert_eq!(thread.registers.nzcv, before.nzcv);
+    assert_eq!(worker.read(), 0xaabb_ccdd_5566_7788);
+    println!(
+        "MOONSTONE_MIXED_ABI {}",
+        serde_json::json!({
+            "source_sha256": stela_formats::sha256(&encode(&body)),
+            "block": native.identity(),
+            "result": thread.registers.x[0],
+            "stack_restored": true,
+        })
+    );
+}
+
+#[test]
+fn moonstone_checked_memory_eight_integer_registers() {
+    let body = [
+        0x8b01_0000,
+        0x8b02_0000,
+        0x8b03_0000,
+        0x8b04_0000,
+        0x8b05_0000,
+        0x8b06_0000,
+        0x8b07_0000,
+        B_NEXT,
+    ];
+    let domain = domain();
+    let mut worker = Worker::new(&domain);
+    let native = compile_at(PC, &body);
+    let mut thread = ThreadState {
+        pc: PC,
+        registers: GuestState::default(),
+    };
+    thread.registers.x[..8].copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+    let before = thread.registers.clone();
+    run_at(&mut worker, &native, &mut thread);
+    assert_eq!(thread.pc.0, PC.0 + body.len() as u64 * 4);
+    assert_eq!(thread.registers.x[0], 36);
+    assert_eq!(thread.registers.x[1..], before.x[1..]);
+    assert_eq!(thread.registers.nzcv, before.nzcv);
+    assert_eq!(thread.registers.sp, before.sp);
+    println!(
+        "MOONSTONE_EIGHT_ARGS {}",
+        serde_json::json!({
+            "source_sha256": stela_formats::sha256(&encode(&body)),
+            "block": native.identity(),
+            "result": thread.registers.x[0],
+        })
+    );
+}

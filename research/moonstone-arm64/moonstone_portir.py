@@ -17,13 +17,16 @@ from moonstone_lab import ElfError, require, run_command
 MAX_OPS = 256
 MAX_REGS = 8
 MAX_SLOTS = 16
+MAX_BYTES = MAX_SLOTS * 8
+V2_REGS = 9
 BINARY = {"add": "+", "sub": "-", "mul": "*", "and": "&", "or": "|", "xor": "^",
           "shl": "<<", "shr": ">>"}
 SCHEMA = "moonstone-portir-v1"
+SCHEMA_V2 = "moonstone-portir-v2"
 
 
-def reg(value):
-    require(type(value) is int and 0 <= value < MAX_REGS, "invalid register")
+def reg(value, limit=MAX_REGS):
+    require(type(value) is int and 0 <= value < limit, "invalid register")
     return value
 
 
@@ -35,10 +38,19 @@ def slot(value):
 def validate(program):
     require(isinstance(program, dict) and set(program) == {"schema","bits","args","code"},
             "invalid program fields")
-    require(program["schema"] == SCHEMA and type(program["bits"]) is int and program["bits"] in (32,64),
+    v2=program["schema"]==SCHEMA_V2
+    require(type(program["bits"]) is int and
+            (v2 and program["bits"]==64 or program["schema"]==SCHEMA and program["bits"] in (32,64)),
             "unsupported schema or integer width")
+    limit=V2_REGS if v2 else MAX_REGS
+    def checked_reg(value):
+        return reg(value,limit)
+    def memrange(offset,width):
+        require(type(offset) is int and type(width) is int and width in (1,2,4,8)
+                and 0<=offset<=MAX_BYTES-width and offset%width==0,"invalid aligned memory extent")
+        return set(range(offset,offset+width))
     argc=program["args"]; bits=program["bits"]; code=program["code"]
-    require(type(argc) is int and 0<=argc<=4, "invalid argument count")
+    require(type(argc) is int and 0<=argc<=(8 if v2 else 4), "invalid argument count")
     require(isinstance(code,list) and 0<len(code)<=MAX_OPS, "invalid instruction count")
     # All branches are forward. Intersect initialization state at join points:
     # a register or local slot must be written on every incoming path.
@@ -58,23 +70,42 @@ def validate(program):
         def count(n):
             require(len(ins)==n, f"instruction {i}: wrong operand count")
         def get(r):
-            r=reg(r)
+            r=checked_reg(r)
             require(r in regs, f"instruction {i}: uninitialized register r{r}")
             return r
         if op=="nop":
             count(1)
         elif op=="const":
-            count(3); dst=reg(ins[1]); value=ins[2]
+            count(3); dst=checked_reg(ins[1]); value=ins[2]
             require(type(value) is int and 0<=value<(1<<bits), "constant out of range")
             regs.add(dst)
         elif op=="mov":
-            count(3); dst=reg(ins[1]); get(ins[2]); regs.add(dst)
+            count(3); dst=checked_reg(ins[1]); get(ins[2]); regs.add(dst)
         elif op in BINARY:
-            count(4); dst=reg(ins[1]); get(ins[2]); get(ins[3]); regs.add(dst)
+            count(4); dst=checked_reg(ins[1]); get(ins[2]); get(ins[3]); regs.add(dst)
+        elif op=="low32":
+            require(v2,"low32 requires v2"); count(3)
+            dst=checked_reg(ins[1]);get(ins[2]);regs.add(dst)
+        elif op=="insert16":
+            require(v2,"insert16 requires v2");count(5)
+            dst=get(ins[1]);value,shift,width=ins[2:]
+            require(type(value) is int and 0<=value<=65535 and type(shift) is int
+                    and type(width) is int and width in (32,64)
+                    and shift in range(0,width,16),"invalid insert16 operands")
+        elif op=="memstore":
+            require(v2,"memstore requires v2");count(4)
+            extent=memrange(ins[1],ins[2]);get(ins[3]);slots.update(extent)
+        elif op=="memload":
+            require(v2,"memload requires v2");count(4)
+            dst=checked_reg(ins[1]);extent=memrange(ins[2],ins[3])
+            require(extent<=slots,f"instruction {i}: uninitialized memory bytes")
+            regs.add(dst)
         elif op=="store":
+            require(not v2,"legacy slot ops require v1")
             count(3); s=slot(ins[1]); get(ins[2]); slots.add(s)
         elif op=="load":
-            count(3); dst=reg(ins[1]); s=slot(ins[2])
+            require(not v2,"legacy slot ops require v1")
+            count(3); dst=checked_reg(ins[1]); s=slot(ins[2])
             require(s in slots, f"instruction {i}: uninitialized memory slot {s}")
             regs.add(dst)
         elif op in ("eq","ne"):
@@ -96,8 +127,9 @@ def evaluate(program,args):
     bits=program["bits"]; mask=(1<<bits)-1
     require(isinstance(args,(tuple,list)) and len(args)==program["args"] and
             all(type(a) is int and 0<=a<=mask for a in args), "invalid argument values")
-    regs=[0]*MAX_REGS; regs[:len(args)]=args
-    memory=[0]*MAX_SLOTS
+    v2=program["schema"]==SCHEMA_V2
+    regs=[0]*(V2_REGS if v2 else MAX_REGS); regs[:len(args)]=args
+    memory=bytearray(MAX_BYTES) if v2 else [0]*MAX_SLOTS
     pc=0
     for _ in range(MAX_OPS):
         ins=program["code"][pc]; op=ins[0]; pc+=1
@@ -105,6 +137,15 @@ def evaluate(program,args):
         if op=="nop": pass
         elif op=="const": regs[ins[1]]=ins[2]
         elif op=="mov": regs[ins[1]]=regs[ins[2]]
+        elif op=="low32": regs[ins[1]]=regs[ins[2]]&0xffffffff
+        elif op=="insert16":
+            dst,value,shift,width=ins[1:]
+            regs[dst]=((regs[dst]&~(0xffff<<shift))|(value<<shift))&((1<<width)-1)
+        elif op=="memstore":
+            off,width,src=ins[1:]
+            memory[off:off+width]=(regs[src]&((1<<(8*width))-1)).to_bytes(width,"little")
+        elif op=="memload":
+            dst,off,width=ins[1:];regs[dst]=int.from_bytes(memory[off:off+width],"little")
         elif op=="store": memory[ins[1]]=regs[ins[2]]
         elif op=="load": regs[ins[1]]=memory[ins[2]]
         elif op=="jmp": pc=ins[1]
@@ -130,11 +171,14 @@ def emit_c(program):
     validate(program)
     bits=program["bits"]; argc=program["args"]; code=program["code"]
     t=f"uint{bits}_t"
+    v2=program["schema"]==SCHEMA_V2
+    limit=V2_REGS if v2 else MAX_REGS
+    mtype,msize=("uint8_t",MAX_BYTES) if v2 else (t,MAX_SLOTS)
     params=", ".join(f"{t} a{i}" for i in range(argc)) or "void"
     # Initialize physically to zero to keep diagnostics clean; validator still
     # rejects every possible logically uninitialized use.
     lines=["#include <stdint.h>",f"{t} moonstone_portable({params}) {{",
-           f"    {t} r[{MAX_REGS}] = {{0}};",f"    {t} m[{MAX_SLOTS}] = {{0}};",
+           f"    {t} r[{limit}] = {{0}};",f"    {mtype} m[{msize}] = {{0}};",
            "    (void)m;"]
     lines += [f"    r[{i}] = a{i};" for i in range(argc)]
     targets={ins[-1] for ins in code if ins[0] in ("eq","ne","eqz","nez","jmp")}
@@ -144,6 +188,18 @@ def emit_c(program):
         if op=="nop": stmt=";"
         elif op=="const": stmt=f"r[{ins[1]}] = UINT{bits}_C({ins[2]});"
         elif op=="mov": stmt=f"r[{ins[1]}] = r[{ins[2]}];"
+        elif op=="low32": stmt=f"r[{ins[1]}] = (uint32_t)r[{ins[2]}];"
+        elif op=="insert16":
+            dst,value,shift,width=ins[1:]
+            mask=((1<<width)-1)&~(0xffff<<shift)
+            stmt=f"r[{dst}] = (r[{dst}] & UINT64_C({mask})) | UINT64_C({value<<shift});"
+        elif op=="memstore":
+            off,width,src=ins[1:]
+            stmt=" ".join(f"m[{off+j}] = (uint8_t)(r[{src}] >> {8*j});" for j in range(width))
+        elif op=="memload":
+            dst,off,width=ins[1:]
+            value=" | ".join(f"((uint64_t)m[{off+j}] << {8*j})" for j in range(width))
+            stmt=f"r[{dst}] = {value};"
         elif op=="store": stmt=f"m[{ins[1]}] = r[{ins[2]}];"
         elif op=="load": stmt=f"r[{ins[1]}] = m[{ins[2]}];"
         elif op=="ret": stmt=f"return r[{ins[1]}];"
@@ -260,8 +316,9 @@ def output(program,source,out):
     return receipt
 
 
-def prog(bits,argc,code):
-    return {"schema":SCHEMA,"bits":bits,"args":argc,"code":code}
+def prog(bits,argc,code,version=1):
+    require(version in (1,2),"unknown IR version")
+    return {"schema":SCHEMA_V2 if version==2 else SCHEMA,"bits":bits,"args":argc,"code":code}
 
 
 FIXTURES=(
