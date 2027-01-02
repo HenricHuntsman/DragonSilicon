@@ -5,6 +5,7 @@ import hashlib
 import io
 import json
 import os
+import stat
 import struct
 import subprocess
 import tempfile
@@ -105,6 +106,32 @@ class InputChecks(unittest.TestCase):
         with self.assertRaisesRegex(lab.ElfError,"grew"):
             lab.inspect_open(io.BytesIO(data+b"x"), SimpleNamespace(st_size=len(data)))
 
+    def test_windows_cross_api_metadata_representation(self):
+        a = SimpleNamespace(st_dev=1, st_ino=2, st_mode=stat.S_IFREG | 0o600,
+                            st_size=30, st_mtime_ns=100, st_ctime_ns=101)
+        b = SimpleNamespace(**vars(a))
+        b.st_mode = stat.S_IFREG | 0o666
+        b.st_ctime_ns = 102
+        self.assertTrue(lab.same_open_file(a,b,windows=True))
+        self.assertFalse(lab.same_open_file(a,b,windows=False))
+
+    def test_windows_cross_api_never_accepts_unknown_or_mismatched_identity(self):
+        a = SimpleNamespace(st_dev=1, st_ino=2, st_mode=stat.S_IFREG | 0o600,
+                            st_size=30, st_mtime_ns=100, st_ctime_ns=101)
+        for changes in ({"st_dev":2},{"st_ino":3},{"st_size":31},
+                        {"st_mode":stat.S_IFLNK}):
+            b = SimpleNamespace(**(vars(a) | changes))
+            self.assertFalse(lab.same_open_file(a,b,windows=True))
+        a.st_ino = 0
+        self.assertFalse(lab.same_open_file(a,a,windows=True))
+
+    def test_identity_error_names_mismatched_fields(self):
+        a = SimpleNamespace(st_dev=1, st_ino=2, st_mode=stat.S_IFREG | 0o600,
+                            st_size=30, st_mtime_ns=100, st_ctime_ns=101)
+        b = SimpleNamespace(**(vars(a) | {"st_ino":3}))
+        with self.assertRaisesRegex(lab.ElfError,"st_ino"):
+            lab.require_same_open_file(a,b,windows=True,phase="before inspection")
+
     def test_stream_hash_exact_bytes(self):
         data=fixture()
         receipt=lab.inspect_open(io.BytesIO(data),SimpleNamespace(st_size=len(data)))
@@ -131,7 +158,8 @@ class ScannerAndReceipts(unittest.TestCase):
             report=lab.scan(root,10)
             self.assertEqual(report["files_seen"],3)
             self.assertEqual(report["coverage"]["file_outcomes"],
-                             {"elf_header_inspected":1,"not_elf":1,"file_error":1})
+                             {"elf_header_inspected":1,"not_elf":1,"file_error":1},
+                             msg=f"scanner errors: {report['errors']}")
             self.assertEqual(report["error_count"],1)
             self.assertFalse(report["complete"])
             self.assertFalse(report["all_payloads_inspected"])

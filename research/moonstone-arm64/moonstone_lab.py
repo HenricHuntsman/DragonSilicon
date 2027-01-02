@@ -53,6 +53,31 @@ def file_identity(info):
             info.st_mtime_ns, info.st_ctime_ns)
 
 
+def same_open_file(path_meta, descriptor_meta, *, windows):
+    """Cross-check actual identity; compare metadata in its own API lane.
+
+    Windows path/handle stat calls may represent permission/time fields
+    differently. Require a nonzero matching file index, device, regular type
+    and extent across the two calls. Each complete stat tuple must separately
+    remain unchanged from before to after inspection.
+    """
+    if not (stat.S_ISREG(path_meta.st_mode) and stat.S_ISREG(descriptor_meta.st_mode)):
+        return False
+    if not windows:
+        return file_identity(path_meta) == file_identity(descriptor_meta)
+    return (path_meta.st_ino != 0 and
+            (path_meta.st_dev, path_meta.st_ino, path_meta.st_size) ==
+            (descriptor_meta.st_dev, descriptor_meta.st_ino, descriptor_meta.st_size))
+
+
+def require_same_open_file(path_meta, descriptor_meta, *, windows, phase):
+    if not same_open_file(path_meta, descriptor_meta, windows=windows):
+        fields = ("st_dev", "st_ino", "st_mode", "st_size", "st_mtime_ns", "st_ctime_ns")
+        changed = [name for name in fields if getattr(path_meta, name) != getattr(descriptor_meta, name)]
+        raise ElfError(f"input replaced or identity unavailable {phase}; differing fields: "
+                       + (", ".join(changed) or "none (zero or invalid identity)"))
+
+
 @contextmanager
 def checked_regular(path):
     """Read-only final-component check, with native flags when available.
@@ -62,6 +87,7 @@ def checked_regular(path):
     adversarial parent directory or all filesystem races.
     """
     before_path = os.lstat(path)
+    windows = os.name == "nt"
     if not stat.S_ISREG(before_path.st_mode):
         reason = errno.ELOOP if stat.S_ISLNK(before_path.st_mode) else errno.EINVAL
         raise OSError(reason, "not a regular non-symlink file", os.fspath(path))
@@ -76,13 +102,15 @@ def checked_regular(path):
         raise
     with stream:
         before = os.fstat(stream.fileno())
-        require(stat.S_ISREG(before.st_mode) and
-                file_identity(before_path) == file_identity(before),
-                "input replaced before inspection")
+        require_same_open_file(before_path, before, windows=windows, phase="before inspection")
         yield stream, before
         after = os.fstat(stream.fileno())
-        require(file_identity(before) == file_identity(after) ==
-                file_identity(os.lstat(path)), "input changed or replaced during inspection")
+        after_path = os.lstat(path)
+        require(file_identity(before) == file_identity(after),
+                "input changed or replaced during inspection (descriptor)")
+        require(file_identity(before_path) == file_identity(after_path),
+                "input changed or replaced during inspection (path)")
+        require_same_open_file(after_path, after, windows=windows, phase="after inspection")
 
 
 def read_bounded(path, limit):
@@ -275,6 +303,9 @@ def scan(root, max_files):
                     if stream.read(4) != ELF_MAGIC:
                         outcome = "not_elf"
                     else:
+                        # Rewind explicitly after the magic preflight; do not depend
+                        # on the platform buffering or the caller's stream position.
+                        stream.seek(0)
                         report = inspect_open(stream, before, hash_file=False)
                         outcome = "elf_header_inspected"
                 if report is not None:

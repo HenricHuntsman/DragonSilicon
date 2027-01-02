@@ -165,13 +165,9 @@ pub(crate) fn raw_initial_bytes(
     }
 }
 
-pub(crate) fn raw_memory(
-    path: Option<&std::path::Path>,
-) -> Result<stela_engine::memory::OwnedMemory> {
+/// Parse the bounded wire format without allocating a guest memory mapping.
+fn read_raw_memory_input(path: &std::path::Path) -> Result<RawMemoryInput> {
     use std::io::Read;
-    let Some(path) = path else {
-        return Ok(stela_engine::memory::OwnedMemory::map(vec![])?);
-    };
     let mut bytes = Vec::new();
     File::open(path)?
         .take(4 * 1024 * 1024 + 1)
@@ -185,6 +181,16 @@ pub(crate) fn raw_memory(
         input.regions.len() <= 1024,
         "raw memory region count exceeds 1024"
     );
+    Ok(input)
+}
+
+pub(crate) fn raw_memory(
+    path: Option<&std::path::Path>,
+) -> Result<stela_engine::memory::OwnedMemory> {
+    let Some(path) = path else {
+        return Ok(stela_engine::memory::OwnedMemory::map(vec![])?);
+    };
+    let input = read_raw_memory_input(path)?;
     let mut limits = Vec::new();
     let mut specs = Vec::new();
     let mut total = 0u64;
@@ -333,6 +339,35 @@ mod tests {
             ])
             .is_err()
         );
+    }
+
+    #[test]
+    fn memory_input_wire_format_is_bounded_without_native_mapping() -> Result<()> {
+        let folder = tempfile::tempdir()?;
+        let memory = folder.path().join("wire.json");
+        std::fs::write(&memory, r#"{"regions":[]}"#)?;
+        assert!(read_raw_memory_input(&memory)?.regions.is_empty());
+        std::fs::write(&memory, r#"{"regions":[],"extra":1}"#)?;
+        assert!(read_raw_memory_input(&memory).is_err());
+        std::fs::write(&memory, vec![b' '; 4 * 1024 * 1024 + 1])?;
+        assert!(read_raw_memory_input(&memory).is_err());
+        let region = serde_json::json!({
+            "guest_address": 0,
+            "virtual_bytes": 4096,
+            "readable": true,
+            "writable": false
+        });
+        std::fs::write(
+            &memory,
+            serde_json::to_vec(&serde_json::json!({"regions": vec![region.clone(); 1024]}))?,
+        )?;
+        assert_eq!(read_raw_memory_input(&memory)?.regions.len(), 1024);
+        std::fs::write(
+            &memory,
+            serde_json::to_vec(&serde_json::json!({"regions": vec![region; 1025]}))?,
+        )?;
+        assert!(read_raw_memory_input(&memory).is_err());
+        Ok(())
     }
 
     #[test]

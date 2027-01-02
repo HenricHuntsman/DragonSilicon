@@ -350,7 +350,11 @@ fn check_path(
     crate::floating::mxcsr_test::check_requested(caller, effective_csr);
     // The sticky path leaves host status flags, which nothing reads.
     let status = if sticky { 0x3f } else { 0 };
-    assert_eq!(actual_csr & !status, effective_csr & !status, "MXCSR {operand:?}");
+    assert_eq!(
+        actual_csr & !status,
+        effective_csr & !status,
+        "MXCSR {operand:?}"
+    );
     let exit = exit.unwrap();
     assert_eq!(
         exit.next_pc,

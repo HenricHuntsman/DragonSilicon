@@ -93,3 +93,9 @@ cargo test --locked --no-fail-fast -p stela-dev -p stela-compiler -p stela-engin
 Only the built-in arithmetic fixtures are compiled/executed by qualification.
 Use fresh output directories. Record OS, process ISA, Rosetta state, exact
 commit, toolchain, actual test summaries and any omitted or unsupported paths.
+
+## Follow-on checkpoint
+
+See [Alpha009 Fix01 qualification and component review](ALPHA009-FIX01-REVIEW.md) for
+observed hosted results, corrective changes and the sixth selectively advanced
+legacy Rust path. The original counts above describe Alpha009 before Fix01.
