@@ -87,6 +87,16 @@ jobs:
             --engine target/debug/stela-dev \
             --out "$RUNNER_TEMP/moonstone-native-svc"
 
+      - name: Native checked-memory service handoff qualification
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          cargo test --locked -p stela-engine --lib moonstone_checked_memory_ -- --nocapture \
+            2>&1 | tee "$RUNNER_TEMP/moonstone-checked-native.log"
+          python3 research/moonstone-arm64/moonstone_checked.py \
+            --native-log "$RUNNER_TEMP/moonstone-checked-native.log" \
+            --out "$RUNNER_TEMP/moonstone-checked-memory"
+
       - name: Upload synthetic fixture evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -97,6 +107,9 @@ jobs:
             ${{ runner.temp }}/moonstone-qualification/*/fixture.elf
             ${{ runner.temp }}/moonstone-qualification/*/aot/native.bin
             ${{ runner.temp }}/moonstone-qualification/*/aot/manifest.json
+            ${{ runner.temp }}/moonstone-checked-native.log
+            ${{ runner.temp }}/moonstone-checked-memory/qualification.json
+            ${{ runner.temp }}/moonstone-checked-memory/*.elf
             ${{ runner.temp }}/moonstone-native-svc/qualification.json
             ${{ runner.temp }}/moonstone-native-svc/*/fixture.elf
             ${{ runner.temp }}/moonstone-native-svc/*/fixture.arm64

@@ -1711,3 +1711,5 @@ fn thread_cpu_ns() -> u64 {
     );
     now.tv_sec as u64 * 1_000_000_000 + now.tv_nsec as u64
 }
+
+mod moonstone;
