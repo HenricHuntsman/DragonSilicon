@@ -1,0 +1,177 @@
+{
+  "schema": 1,
+  "source": "DigitalisX64/platform_frameworks_libs_binary_translation",
+  "commit": "4ebe5818ad31c8fc270d1254cf86094d0576294b",
+  "status": "observed-source-tree-only",
+  "license_note": "Entry project states Apache-2.0 attribution; implementation repository license metadata absent; review notices per file before integration. No copied source.",
+  "files": [
+    {
+      "path": "lite_translator/arm64_to_x86_64/decoder_objdump_diff_test.cc",
+      "blob_sha": "3efbebb42a8ff497f61cdd90cb81f56708ca77c8",
+      "scope": "lite_translator/arm64_to_x86_64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/lite_translator/arm64_to_x86_64/decoder_objdump_diff_test.cc"
+    },
+    {
+      "path": "lite_translator/arm64_to_x86_64/differential_fuzz_tests.cc",
+      "blob_sha": "15449cd5f3d1b16c0209d16a152756d1bc0e5dde",
+      "scope": "lite_translator/arm64_to_x86_64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/lite_translator/arm64_to_x86_64/differential_fuzz_tests.cc"
+    },
+    {
+      "path": "lite_translator/arm64_to_x86_64/lite_translate_region.cc",
+      "blob_sha": "e37790485aaab847fadb2154d1763a0a27f91ed7",
+      "scope": "lite_translator/arm64_to_x86_64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/lite_translator/arm64_to_x86_64/lite_translate_region.cc"
+    },
+    {
+      "path": "lite_translator/arm64_to_x86_64/lite_translate_region_exec_tests.cc",
+      "blob_sha": "5be447f0eaa5c318d42df089d70199055f4dfd91",
+      "scope": "lite_translator/arm64_to_x86_64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/lite_translator/arm64_to_x86_64/lite_translate_region_exec_tests.cc"
+    },
+    {
+      "path": "lite_translator/arm64_to_x86_64/lite_translate_region_fpsr_mirror_tests.cc",
+      "blob_sha": "796b2f3447c86ab04bfc2a7955567f27847a8d3a",
+      "scope": "lite_translator/arm64_to_x86_64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/lite_translator/arm64_to_x86_64/lite_translate_region_fpsr_mirror_tests.cc"
+    },
+    {
+      "path": "lite_translator/arm64_to_x86_64/lite_translate_region_recovery_tests.cc",
+      "blob_sha": "95f106a5039c9961554411ed21a704c1b85dd490",
+      "scope": "lite_translator/arm64_to_x86_64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/lite_translator/arm64_to_x86_64/lite_translate_region_recovery_tests.cc"
+    },
+    {
+      "path": "lite_translator/arm64_to_x86_64/lite_translator.cc",
+      "blob_sha": "71e5d70234d5617b7338679f112e5c019cf21307",
+      "scope": "lite_translator/arm64_to_x86_64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/lite_translator/arm64_to_x86_64/lite_translator.cc"
+    },
+    {
+      "path": "lite_translator/arm64_to_x86_64/lite_translator_int_carry_excl.inc",
+      "blob_sha": "05ea446df241bf590b3dbd4f855ceaf33d6db7b0",
+      "scope": "lite_translator/arm64_to_x86_64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/lite_translator/arm64_to_x86_64/lite_translator_int_carry_excl.inc"
+    },
+    {
+      "path": "heavy_optimizer/arm64/frontend.cc",
+      "blob_sha": "ded5428438a97bb331a8a4e7bbb27c91481ca8ae",
+      "scope": "heavy_optimizer/arm64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/heavy_optimizer/arm64/frontend.cc"
+    },
+    {
+      "path": "heavy_optimizer/arm64/heavy_differential_fuzz_tests.cc",
+      "blob_sha": "dd50876d4779e9d7eacc509c7e25014bea38b67d",
+      "scope": "heavy_optimizer/arm64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/heavy_optimizer/arm64/heavy_differential_fuzz_tests.cc"
+    },
+    {
+      "path": "heavy_optimizer/arm64/heavy_memory_differential_fuzz_tests.cc",
+      "blob_sha": "ad71ea7ee22c0944975b7e8375dc76a712bdc4e6",
+      "scope": "heavy_optimizer/arm64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/heavy_optimizer/arm64/heavy_memory_differential_fuzz_tests.cc"
+    },
+    {
+      "path": "heavy_optimizer/arm64/tier_coverage_test.cc",
+      "blob_sha": "4755c49b46c33e4fe89ae013ab89755c32b56670",
+      "scope": "heavy_optimizer/arm64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/heavy_optimizer/arm64/tier_coverage_test.cc"
+    },
+    {
+      "path": "guest_abi/arm64/guest_call.cc",
+      "blob_sha": "d4e729c8bbd85b50bc50612803e8bc9d87cf915d",
+      "scope": "guest_abi/arm64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/guest_abi/arm64/guest_call.cc"
+    },
+    {
+      "path": "guest_abi/arm64/guest_arguments_test.cc",
+      "blob_sha": "17de7829f5394618a71cf2ec9896f9c65df464b4",
+      "scope": "guest_abi/arm64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/guest_abi/arm64/guest_arguments_test.cc"
+    },
+    {
+      "path": "guest_abi/arm64/guest_params_test.cc",
+      "blob_sha": "f8651253454c8c47f93962e3e6ed9a938f1859ab",
+      "scope": "guest_abi/arm64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/guest_abi/arm64/guest_params_test.cc"
+    },
+    {
+      "path": "guest_abi/arm64/trampoline_func_generator_test_arm64.cc",
+      "blob_sha": "483878d12bc8e67127efbb660b91f8707f58dd3c",
+      "scope": "guest_abi/arm64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/guest_abi/arm64/trampoline_func_generator_test_arm64.cc"
+    },
+    {
+      "path": "native_bridge/arm64/native_bridge.cc",
+      "blob_sha": "3146bf6f162c7b1052b0f4373519987c024f70bc",
+      "scope": "native_bridge/arm64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/native_bridge/arm64/native_bridge.cc"
+    },
+    {
+      "path": "native_bridge/arm64/digitalis_app_support.cc",
+      "blob_sha": "1b4cf45431dd29f9a80685f7044ee1623ab9f112",
+      "scope": "native_bridge/arm64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/native_bridge/arm64/digitalis_app_support.cc"
+    },
+    {
+      "path": "guest_loader/arm64/guest_loader_arch.cc",
+      "blob_sha": "92b860e46ef464dcb0856eb54b8ef9e792659a9d",
+      "scope": "guest_loader/arm64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/guest_loader/arm64/guest_loader_arch.cc"
+    },
+    {
+      "path": "guest_loader/arm64/guest_loader_arch_test.cc",
+      "blob_sha": "a70d7d1aeba20efe9eadcc6276b1a708024fc42d",
+      "scope": "guest_loader/arm64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/guest_loader/arm64/guest_loader_arch_test.cc"
+    },
+    {
+      "path": "guest_loader/arm64/linker_callbacks_arch.cc",
+      "blob_sha": "4c143cba0900e13014393eec3f12773d2325aa9c",
+      "scope": "guest_loader/arm64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/guest_loader/arm64/linker_callbacks_arch.cc"
+    },
+    {
+      "path": "decoder/arm64_test/decoder_test.cc",
+      "blob_sha": "cb9f369341c2511667b5f91bd35dad2aca06a7c5",
+      "scope": "decoder/arm64_test",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/decoder/arm64_test/decoder_test.cc"
+    },
+    {
+      "path": "decoder/arm64_test/arm64_decoder_encodings.txt",
+      "blob_sha": "88523b85f63d9a16baa6cae2b799545b3a6d7559",
+      "scope": "decoder/arm64_test",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/decoder/arm64_test/arm64_decoder_encodings.txt"
+    },
+    {
+      "path": "decoder/arm64_test/arm64_decoder_undefined_baseline.txt",
+      "blob_sha": "01001e94333e170a40153db36aa74564c7fb14ea",
+      "scope": "decoder/arm64_test",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/decoder/arm64_test/arm64_decoder_undefined_baseline.txt"
+    },
+    {
+      "path": "backend/x86_64/code_emit.cc",
+      "blob_sha": "41603a003a5fac0ce77930018f8b6a6778760744",
+      "scope": "backend/x86_64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/backend/x86_64/code_emit.cc"
+    },
+    {
+      "path": "backend/x86_64/code_gen.cc",
+      "blob_sha": "600147f1afea4f5329a26438a973c3f2c817070e",
+      "scope": "backend/x86_64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/backend/x86_64/code_gen.cc"
+    },
+    {
+      "path": "backend/x86_64/cond_branch_emit_test.cc",
+      "blob_sha": "aabb62a7e6088f72a660323824f6c385cf0c29a0",
+      "scope": "backend/x86_64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/backend/x86_64/cond_branch_emit_test.cc"
+    },
+    {
+      "path": "backend/x86_64/liveness_analyzer_test.cc",
+      "blob_sha": "cf1e1d09c2f0dba281f0c5dc87b15852f91ca352",
+      "scope": "backend/x86_64",
+      "source_url": "https://github.com/DigitalisX64/platform_frameworks_libs_binary_translation/blob/4ebe5818ad31c8fc270d1254cf86094d0576294b/backend/x86_64/liveness_analyzer_test.cc"
+    }
+  ]
+}
