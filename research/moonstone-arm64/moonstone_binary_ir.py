@@ -22,7 +22,8 @@ from moonstone_portir import MAX_OPS, MAX_SLOTS, emit_c, evaluate, harness, prog
 RET = 0xd65f03c0
 MASK = (1 << 64) - 1
 REGOPS = {0x8b000000:"add", 0xcb000000:"sub", 0x8a000000:"and",
-          0xaa000000:"or", 0xca000000:"xor", 0x9b007c00:"mul"}
+          0xaa000000:"or", 0xca000000:"xor", 0x9b007c00:"mul",
+          0x9ac02000:"shl", 0x9ac02400:"shr"}
 
 
 def lift(raw, argc):
@@ -57,6 +58,8 @@ def lift(raw, argc):
             code.append(["nop"]);continue
         if word==RET:
             code.append(["ret",0]);continue
+        if word==0xd503201f:  # exact architectural NOP, not other HINTs/BTI
+            code.append(["nop"]);continue
         if word&0xfc000000==0x14000000:
             dest=target(i,word&0x3ffffff,26)
             fixups.append((len(code),dest));code.append(["jmp",dest]);continue
@@ -64,6 +67,12 @@ def lift(raw, argc):
             dest=target(i,(word>>5)&0x7ffff,19)
             fixups.append((len(code),dest))
             code.append(["nez" if word&(1<<24) else "eqz",reg(word&31),dest]);continue
+        if word&0x7e000000==0x36000000:  # TBZ/TBNZ, bit 0..63
+            dest=target(i,(word>>5)&0x3fff,14)
+            bit=((word>>31)&1)*32+((word>>19)&31)
+            code.extend([["const",7,1<<bit],["and",7,reg(word&31),7]])
+            fixups.append((len(code),dest))
+            code.append(["nez" if word&(1<<24) else "eqz",7,dest]);continue
         if word&0xffc003e0 in (0xf90003e0,0xf94003e0):
             offset=(word>>10)&0xfff
             require(frame and offset<frame//8,"stack memory outside allocated frame")
@@ -78,6 +87,21 @@ def lift(raw, argc):
         if wn in (0xd2800000,0x92800000):
             value=((word>>5)&0xffff)<<(16*((word>>21)&3))
             code.append(["const",dst,value if wn==0xd2800000 else MASK^value])
+        elif wn==0xf2800000:  # MOVK reads the previous destination
+            shift=16*((word>>21)&3)
+            value=((word>>5)&0xffff)<<shift
+            code.extend([["const",7,MASK^(0xffff<<shift)],["and",dst,dst,7],
+                         ["const",7,value],["or",dst,dst,7]])
+        elif word&0xffc00000==0xd3400000:  # 64-bit UBFM, including LSL/LSR/UBFX/UBFIZ
+            r=(word>>16)&63
+            end=(word>>10)&63
+            source=reg(rn)
+            if end>=r:
+                code.extend([["const",7,r],["shr",dst,source,7],
+                             ["const",7,(1<<(end-r+1))-1],["and",dst,dst,7]])
+            else:
+                code.extend([["const",7,(1<<(end+1))-1],["and",dst,source,7],
+                             ["const",7,64-r],["shl",dst,dst,7]])
         elif wn in (0x91000000,0xd1000000):
             value=((word>>10)&0xfff)<<(12 if word&(1<<22) else 0)
             code.extend([["const",7,value],["add" if wn==0x91000000 else "sub",dst,reg(rn),7]])
@@ -112,6 +136,19 @@ def convert(raw,argc,out):
 
 
 FIXTURES=(
+    ("wide_keep",words([0xd2802460,0xf2aacf00,0xf2d579a0,0xf2ff0000,RET]),[],0xf800abcd56780123),
+    ("wide_keep_clear",words([0x92800000,0xf2c00000,RET]),[],0xffff0000ffffffff),
+    ("lslv_masked",words([0x9ac12000,RET]),[3,65],6),
+    ("lsrv_masked",words([0x9ac12400,RET]),[255,68],15),
+    ("lsr_immediate",words([0xd344fc00,RET]),[255],15),
+    ("lsl_immediate",words([0xd37cec00,RET]),[3],48),
+    ("ubfx",words([0xd3441c00,RET]),[0xab],10),
+    ("ubfiz",words([0xd37c0c00,RET]),[0xab],176),
+    ("tbz_low_clear",words([0x36180060,movz(0,9),RET,movz(0,42),RET]),[0],42),
+    ("tbz_low_set",words([0x36180060,movz(0,9),RET,movz(0,42),RET]),[8],9),
+    ("tbnz_high_set",words([0xd2f00000,0xb7f80060,movz(0,9),RET,movz(0,42),RET]),[],42),
+    ("tbnz_high_clear",words([0xb7f80060,movz(0,9),RET,movz(0,42),RET]),[1],9),
+    ("nop",words([0xd503201f,movz(0,42),RET]),[],42),
     ("stack_roundtrip",words([0xd10043ff,0xf90003e0,0xf94003e0,0x910043ff,RET]),[42],42),
     ("stack_second_slot",words([0xd10043ff,0xf90007e1,0xf94007e2,0x8b020000,0x910043ff,RET]),[7,9],16),
     ("stack_join",words([0xd10043ff,0xf90003e0,0xb4000040,0xf90003e1,0xf94003e0,0x910043ff,RET]),[0,9],0),
