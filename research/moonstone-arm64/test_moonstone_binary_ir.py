@@ -18,7 +18,7 @@ class BinaryLiftTest(unittest.TestCase):
             m.lift(words([0x8b010000,m.RET]),1)
     def test_disallowed_registers_and_opcodes(self):
         for w in (0x910003e0,0x8b070000,0x8b010007,0x2a010000,0x8b010400,
-                  0xab010000,0x14000000,0x94000001,0xd4000001,0xf9400000,0xd65f0000,0xf2800000):
+                  0xab010000,0x14000000,0x94000001,0xd4000001,0xf9400000,0xd65f0000,0x72800000):
             with self.subTest(w=hex(w)),self.assertRaises(ElfError):
                 m.lift(words([w,m.RET]),2)
     def test_extent(self):
