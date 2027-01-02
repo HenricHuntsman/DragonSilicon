@@ -11,8 +11,8 @@ mod zero;
 
 use super::super::super::isa::ShiftOpcode;
 use super::super::numerical::{
-    ArithmeticOpcode, Condition, branch, emit_opcode_to, prepare_vector_input_range,
-    read_numerical_right, read_numerical_vector, test_control, vector_exponent_range,
+    ArithmeticOpcode, Condition, branch, emit_opcode_to, jump, prepare_vector_input_range,
+    read_numerical_right, read_numerical_vector, resolve, test_control, vector_exponent_range,
 };
 use super::super::{Host, commit, half as lanes, packed, packed_imm, read_vector};
 use crate::{
@@ -159,7 +159,7 @@ fn native_sign(code: &mut Code, operation: BinaryOperation, lanes: u8) {
 }
 
 /// One AVX512-FP16 operation under the same input guards as the lane recipe.
-fn emit_native(code: &mut Code, operand: &Operand, pc: GuestAddress) {
+fn emit_native(code: &mut Code, operand: &Operand, pc: GuestAddress, target: TargetCpu) {
     test_control(code, FPCR_EXCEPTION_ENABLE_MASK);
     let mut helper = vec![branch(code, Condition::NotZero)];
     prepare_inputs(code, operand);
@@ -183,13 +183,34 @@ fn emit_native(code: &mut Code, operand: &Operand, pc: GuestAddress) {
     );
     let merge =
         operand.shape == Shape::Scalar && !matches!(operand.inputs, Inputs::PairwiseScalar { .. });
-    lanes::finish_native(code, operand.destination, merge, helper, pc);
+    if !packed::supports(target) {
+        lanes::finish_native(code, operand.destination, merge, helper, pc);
+        return;
+    }
+    // The native normal-lane guard rejects zero, subnormal and near-underflow
+    // cases that the packed widened recipe can complete. Every native guard
+    // branches before committing FPSR or destination state, after restoring
+    // MXCSR if it was changed. Re-read the original operands in the packed
+    // path rather than exiting a covered operation to the caller.
+    if merge {
+        code.asm().movd_from_xmm(Gpr::Rax, lanes::LEFT);
+        lanes::merge_scalar(code);
+    }
+    commit(code, operand.destination, lanes::LEFT);
+    let done = jump(code);
+    let fallback = code.len();
+    for patch in helper {
+        resolve(code, patch, fallback);
+    }
+    packed::emit(code, operand, pc);
+    let end = code.len();
+    resolve(code, done, end);
 }
 
 pub(super) fn emit(code: &mut Code, operand: &Operand, pc: GuestAddress, target: TargetCpu) {
     debug_assert_eq!(operand.format, Format::Half);
     if vector_extensions::half_supported(target) {
-        emit_native(code, operand, pc);
+        emit_native(code, operand, pc, target);
         return;
     }
     if packed::supports(target) {

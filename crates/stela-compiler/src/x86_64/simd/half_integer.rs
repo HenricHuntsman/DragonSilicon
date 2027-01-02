@@ -6,8 +6,8 @@
 //! instructions are CVTDQ2PS of 16-bit integers and CVTTPS2DQ of powers of
 //! two, both exact. F16C would need the MXCSR environment around VCVTPS2PH
 //! (about 35 TSC ticks) and gains nothing for the truncation, so the same
-//! field recipe serves every tier; AVX512-FP16 hosts keep their native
-//! recipe. Every input to an integer completes (NaN, infinite and
+//! field recipe serves every tier for Half-to-integer; AVX512-FP16 hosts
+//! keep their native integer-to-Half recipe. Every input to an integer completes (NaN, infinite and
 //! out-of-range lanes saturating with IOC); SCVTF/UCVTF lanes that round to
 //! infinity take the exact helper.
 use super::numerical::{
@@ -490,7 +490,10 @@ pub(super) fn try_to_integer(
     pc: GuestAddress,
     target: TargetCpu,
 ) -> bool {
-    if !to_integer_inline(operand) || !applies(target) {
+    // The native FP16 conversion's normal-domain guard also declines zeros,
+    // subnormals and saturation cases. The exact field recipe covers them on
+    // every ordinary tier; retain the existing DIT restriction.
+    if !to_integer_inline(operand) || target.data_independent_timing() {
         return false;
     }
     emit_to(code, operand, mode, pc);

@@ -134,3 +134,60 @@ Keep the full local inventory private.
 Alpha002 requires the existing Alpha001 synthetic runtime comparison and the
 new loader and mixed-architecture inventory regression suite. Testing the
 actual seven images is a separate local task; no images are included here.
+
+## Alpha003 — reference process bootstrap and FP16 regression repairs
+
+Alpha002's hosted loader, inventory and four native/QEMU fixture comparisons
+passed. Its broader compiler suite reported seven failures on a host exposing
+AVX512-FP16: one modeled fused-half NaN result differed from hardware, one
+arithmetic coverage test exited on guarded zero lanes, and five Half-to-int
+rounding tests exited on covered zero/subnormal values. Those are real
+regression failures, not a successful whole workflow.
+
+The candidate repairs preserve the native normal-lane arithmetic fast path
+and retry the existing packed recipe before exiting on a guarded input, route
+ordinary Half-to-integer conversions through the existing exact field recipe
+(including on FP16 hosts), and correct the fused-operation model's NaN
+precedence for a captured hardware case. The original tests remain enabled;
+new deterministic replays compile on every host and execute native FP16 only
+where the host supports the selected target. A runner without FP16 cannot
+qualify the native hardware regression. Runner CPU capabilities are logged.
+The Rust repairs require hosted verification.
+
+The reference process bootstrap now constructs a checked, 16-byte-aligned
+AArch64 initial stack with argc, argv, envp and auxv (including mapped program
+headers, entry and page size). The model includes guard gaps, a reference TCB
+and explicit TPIDR_EL0 value, not Android/Bionic TLS or real ELF PT_TLS setup.
+The stack's AT_RANDOM bytes and time/PID values are deterministic test data.
+
+The synthetic SVC boundary offers bounded in-memory read/write, exit and
+exit_group, getpid/gettid and clock_gettime. Invalid guest memory is refused
+with EFAULT; unknown syscalls return ENOSYS. No host syscalls are forwarded, no
+Android code executes in the reference model, and no network or device is
+exposed. The qualification now consumes the actual translated X0 into this
+modeled exit service on each cold/warm case, checks it against QEMU's exit
+value, and labels the exit wrapper's X8 register setup as synthetic. It does
+not claim a natively executed complete ELF.
+
+```bash
+python3 -m unittest discover -s research/moonstone-arm64 -v
+# Reference bootstrap only — use a known static fixture, not a dynamic Android process:
+python3 research/moonstone-arm64/moonstone_process.py /path/to/static-fixture.elf
+```
+
+### Remaining compatibility gates (not yet implemented)
+
+- Actual owner-provided Moonstone ELF inventory, including nested APEX images.
+- A checked native guest virtual address space and trap/resume bridge; route
+  native memory operations through an enforceable, isolated guest domain.
+- ARM64 static PT_TLS layout and Android/Bionic thread initialization,
+  including real TPIDR_EL0, errno, thread lifecycle and synchronization.
+- Dynamic linker, symbol/version resolution, DT_NEEDED dependency graph,
+  Android packed relocations/RELR, RELRO, and library namespace policy.
+- Further syscalls (mmap, munmap, mprotect, brk, futex, signals, file/device
+  abstractions, Binder, and threads) implemented with explicit guest policy.
+- Android process, service, graphics and hardware qualification inside a
+  disposable x86-64 guest; no claims of production security or verified boot.
+
+All 56 offline Python tests passed before the Alpha003 review. Rust compiler
+repairs and native fixture-to-reference-syscall handoff await hosted results.

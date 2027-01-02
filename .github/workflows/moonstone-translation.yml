@@ -34,7 +34,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: ELF planner, reference loader and inventory unit tests
+      - name: ELF planner, loader, inventory and process reference unit tests
         run: python3 -m unittest discover -s research/moonstone-arm64 -v
 
       - name: Install LLVM 21 and QEMU reference
@@ -54,6 +54,7 @@ jobs:
           rustup toolchain install
           rustc --version
           clang --version | head -1
+          lscpu | grep -E '^(Architecture|Vendor ID|Model name|Flags):'
           cargo build --locked -p stela-dev
 
       - name: Compile ARM64 fixtures and compare native results with QEMU
