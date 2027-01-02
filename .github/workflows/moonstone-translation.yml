@@ -34,7 +34,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: ELF planner, loader, inventory and process reference unit tests
+      - name: ELF, source sorting, loader, process and virtual memory unit tests
         run: python3 -m unittest discover -s research/moonstone-arm64 -v
 
       - name: Install LLVM 21 and QEMU reference
@@ -63,6 +63,13 @@ jobs:
             --engine target/debug/stela-dev \
             --out "$RUNNER_TEMP/moonstone-qualification"
 
+      - name: Native SVC trap and resume qualification
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: |
+          python3 research/moonstone-arm64/moonstone_native.py \
+            --engine target/debug/stela-dev \
+            --out "$RUNNER_TEMP/moonstone-native-svc"
+
       - name: Engine, compiler, loader and CLI regression tests
         if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
         run: cargo test --locked --no-fail-fast -p stela-dev -p stela-compiler -p stela-engine -p stela-loader
@@ -77,5 +84,9 @@ jobs:
             ${{ runner.temp }}/moonstone-qualification/*/fixture.elf
             ${{ runner.temp }}/moonstone-qualification/*/aot/native.bin
             ${{ runner.temp }}/moonstone-qualification/*/aot/manifest.json
+            ${{ runner.temp }}/moonstone-native-svc/qualification.json
+            ${{ runner.temp }}/moonstone-native-svc/*/fixture.elf
+            ${{ runner.temp }}/moonstone-native-svc/*/fixture.arm64
+            ${{ runner.temp }}/moonstone-native-svc/*/state-*.json
           retention-days: 7
           if-no-files-found: warn

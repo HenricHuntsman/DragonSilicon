@@ -42,7 +42,7 @@ python3 - "$out/architecture-inventory.json" <<'PY'
 import json,sys
 from pathlib import Path
 r=json.loads(Path(sys.argv[1]).read_text())
-print(json.dumps({k: r[k] for k in ("architecture_counts", "translation_candidates",
+print(json.dumps({k: r[k] for k in ("architecture_counts", "target_groups", "translation_candidates",
     "already_x86_64", "opaque_payloads", "missing_partitions", "filesystem_scan_complete",
     "all_payloads_inspected")}, indent=2))
 PY

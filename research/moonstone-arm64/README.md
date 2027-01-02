@@ -191,3 +191,57 @@ python3 research/moonstone-arm64/moonstone_process.py /path/to/static-fixture.el
 
 All 56 offline Python tests passed before the Alpha003 review. Rust compiler
 repairs and native fixture-to-reference-syscall handoff await hosted results.
+
+## Alpha004 — platform and ISA sorting, virtual memory and native trap resume
+
+Source provenance and executable architecture are separate dimensions. Googlebook/
+Android and Linux source trees are provided by the operator. Source types (C/C++,
+assembly, Rust, Kotlin, Java, device trees, AIDL and build files) and target hints
+are classified by filename/path; they are not evidence of a compiled target.
+Actual ELF class, machine and byte order determine the binary queue:
+
+| Queue | Next step |
+| --- | --- |
+| Little-endian AArch64 ELF64 | Inspect ABI, dependencies and supported instructions before DragonSilicon translation. |
+| Little-endian ARM ELF32 | Separate ARM32/AArch32 runtime work; never feed these to the ARM64 translator. |
+| Little-endian x86-64 ELF64 | Check Linux/Android ABI and dependencies; no ISA translation required. |
+| Other machine or byte order | Review separately; no assumed compatibility. |
+
+The report is read-only and lists local relative paths and aggregate counts.
+It does not move, copy, execute or rebuild source files. It skips common VCS
+metadata, node_modules and Python caches; generated/build directories otherwise
+remain in scope. It cannot infer Android or Linux ABI from architecture alone.
+Nested images and uninspected archive members remain unresolved.
+
+```bash
+# Set these variables to your actual checked-out source directories first.
+python3 research/moonstone-arm64/moonstone_sort.py \
+  --tree "googlebook=$GOOGLEBOOK_SOURCE" \
+  --tree "linux=$LINUX_SOURCE" > source-target-inventory.json
+```
+
+Optional explicit labels: arm32, arm64, x86_64, shared. Labels record where
+the operator obtained code; actual ELF bytes override path hints. Keep the
+full inventory private. The seven-partition extractor also reports these
+binary target groups. A source inventory does not substitute for inspecting
+actual kernel modules, runtime libraries, APK-contained ELFs or APEX images.
+
+The reference virtual memory model adds bounded anonymous private mmap, brk,
+munmap and mprotect, including zero initialization, page ownership, cross-page
+access checks, and atomic mutation validation. No executable anonymous maps,
+fixed-address maps, file-backed mappings or host pointers/syscalls are allowed.
+This is Python reference memory, not an enforcement mechanism for native code.
+
+The new hosted native SVC qualification runs only six generated, trusted
+fixtures without native memory accesses: four arithmetic cases and two
+multi-SVC cases. It checks real X8, X0 and SVC instruction/return PC receipts,
+then invokes the reference service and resumes the engine with the returned
+register state. QEMU provides the independent final exit-value reference.
+Native qualification is pending until that hosted workflow passes. Mocked
+receipts test the contract but are not native execution evidence.
+
+Remaining gates: actual seven-image and source inventory; classify kernel/
+userspace ABIs and dependencies; native memory isolation; static/dynamic TLS
+and Bionic linker; thread/futex, signals, file and Binder policy; verified
+Android services and boot in an isolated guest. No live device or complete
+Android binary has been qualified by this stage.
