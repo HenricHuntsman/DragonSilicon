@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Read-only Moonstone ELF architecture inventory, including APK native libraries."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import stat
+import struct
+import sys
+import zipfile
+from collections import Counter
+from pathlib import Path
+
+from moonstone_lab import ELF_MAGIC, EM_AARCH64, EM_X86_64, EM_ARM, ElfError, require
+
+PARTITIONS = ("system_a", "system_b", "vendor_a", "product_a", "system_ext_a",
+              "system_dlkm_a", "vendor_dlkm_a")
+MAX_ARCHIVE = 512 * 1024**2
+MAX_MEMBERS = 100_000
+MAX_CANDIDATES = 200_000
+ARCHIVE_SUFFIXES = {".apk", ".apex", ".capex"}
+
+
+def elf_arch(header):
+    if not header.startswith(ELF_MAGIC):
+        return None
+    require(len(header) >= 24 and header[4] in (1, 2) and header[5] in (1, 2)
+            and header[6] == 1, "invalid ELF identification")
+    width = 64 if header[4] == 2 else 32
+    endian = "<" if header[5] == 1 else ">"
+    require(len(header) >= (64 if width == 64 else 52), "truncated ELF header")
+    machine, version = struct.unpack_from(endian + "HI", header, 18)
+    require(version == 1, "invalid ELF version")
+    name = {EM_AARCH64: "aarch64", EM_X86_64: "x86_64", EM_ARM: "arm"}.get(machine, f"machine-{machine}")
+    require(machine not in (EM_AARCH64, EM_X86_64) or width == 64, "machine/class mismatch")
+    return {"architecture": name, "elf_class": width,
+            "byte_order": "little" if endian == "<" else "big",
+            "machine": machine, "disposition": ("translation_candidate" if name == "aarch64" and endian == "<"
+                         else "already_x86_64" if name == "x86_64" and endian == "<" else "other_or_unsupported")}
+
+
+def scan_partition(root, max_files=20000):
+    root = Path(root)
+    require(root.is_dir() and not root.is_symlink(), "partition root must be a real directory")
+    require(0 < max_files <= 200000, "max-files must be 1..200000")
+    rows, errors, opaque = [], [], []
+    seen = archives = members_seen = 0
+    truncated = False
+    for current, dirs, files in os.walk(root, followlinks=False,
+            onerror=lambda ex: errors.append({"error": type(ex).__name__})):
+        dirs[:] = sorted(x for x in dirs if not (Path(current) / x).is_symlink())
+        for name in sorted(files):
+            if seen >= max_files or members_seen >= MAX_CANDIDATES:
+                truncated = True
+                break
+            seen += 1
+            p = Path(current) / name
+            rel = p.relative_to(root).as_posix()
+            try:
+                if not stat.S_ISREG(p.lstat().st_mode):
+                    continue
+                fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+                with os.fdopen(fd, "rb") as f:
+                    before = os.fstat(f.fileno())
+                    require(stat.S_ISREG(before.st_mode), "not a regular file")
+                    header = f.read(64)
+                    arch = elf_arch(header)
+                    if arch:
+                        rows.append({"path": rel, "container": "file", **arch})
+                    elif p.suffix.lower() in ARCHIVE_SUFFIXES:
+                        archives += 1
+                        require(before.st_size <= MAX_ARCHIVE, "archive exceeds inspection size limit")
+                        with zipfile.ZipFile(f) as z:
+                            entries = z.infolist()
+                            require(len(entries) <= MAX_MEMBERS, "archive member count exceeds limit")
+                            names = set()
+                            for item in entries:
+                                if item.is_dir():
+                                    continue
+                                member = item.filename
+                                if member in ("apex_payload.img", "original_apex", "original_apex.zip"):
+                                    opaque.append({"path": rel, "member": member,
+                                                   "reason": "nested image requires separate offline inspection"})
+                                # Inspect native library candidates, never extract archive paths.
+                                if not member.lower().endswith(".so") and not member.startswith("lib/"):
+                                    continue
+                                if members_seen >= MAX_CANDIDATES:
+                                    truncated = True
+                                    break
+                                members_seen += 1
+                                require(member not in names, "duplicate native archive member")
+                                names.add(member)
+                                require(not item.flag_bits & 1, "encrypted native archive member")
+                                with z.open(item) as src:
+                                    nested = elf_arch(src.read(64))
+                                if nested:
+                                    rows.append({"path": rel, "member": member, "container": "archive", **nested})
+                    after = os.fstat(f.fileno())
+                    require((before.st_size, before.st_mtime_ns, before.st_ctime_ns) ==
+                            (after.st_size, after.st_mtime_ns, after.st_ctime_ns), "input changed during inventory")
+            except (OSError, ValueError, RuntimeError, zipfile.BadZipFile, NotImplementedError) as exc:
+                errors.append({"path": rel, "error": str(exc)})
+        if truncated:
+            break
+    # Archive payloads are explicitly incomplete; an inventory pass is not a native execution claim.
+    return {"files_seen": seen, "archives_seen": archives, "native_members_seen": members_seen,
+            "architecture_counts": dict(Counter(r["architecture"] for r in rows)),
+            "translation_candidates": sum(r["disposition"] == "translation_candidate" for r in rows),
+            "already_x86_64": sum(r["disposition"] == "already_x86_64" for r in rows),
+            "entries": rows, "errors": errors, "opaque_payloads": opaque,
+            "filesystem_scan_complete": not truncated and not errors,
+            "all_payloads_inspected": False,
+            "truncated": truncated, "executed": False}
+
+
+def inventory(partitions, max_files=20000):
+    require(partitions and all(p in PARTITIONS for p in partitions), "invalid partition labels")
+    results = {name: scan_partition(root, max_files) for name, root in partitions.items()}
+    counts = Counter()
+    for result in results.values():
+        counts.update(result["architecture_counts"])
+    return {"kind": "moonstone_partition_architecture_inventory",
+            "architecture_counts": dict(counts),
+            "translation_candidates": sum(r["translation_candidates"] for r in results.values()),
+            "already_x86_64": sum(r["already_x86_64"] for r in results.values()),
+            "opaque_payloads": sum(len(r["opaque_payloads"]) for r in results.values()),
+            "partitions": results, "missing_partitions": sorted(set(PARTITIONS) - partitions.keys()),
+            "filesystem_scan_complete": all(r["filesystem_scan_complete"] for r in results.values()),
+            "all_payloads_inspected": False, "executed": False}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--partition", action="append", required=True, metavar="NAME=DIR")
+    parser.add_argument("--max-files", type=int, default=20000)
+    args = parser.parse_args()
+    try:
+        directories = {}
+        for value in args.partition:
+            require("=" in value, "partition must be NAME=DIR")
+            name, directory = value.split("=", 1)
+            require(name not in directories and directory, "duplicate or empty partition")
+            directories[name] = Path(directory)
+        report = inventory(directories, args.max_files)
+        print(json.dumps(report, indent=2))
+        return 0 if report["filesystem_scan_complete"] else 1
+    except (OSError, ElfError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

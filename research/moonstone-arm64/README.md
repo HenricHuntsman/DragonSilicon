@@ -80,3 +80,57 @@ This lab generates its own deterministic inputs for native execution. It does
 not write partitions, assemble images, bypass verified boot or alter security
 policy. No whole-binary or Android compatibility result is implied by a
 synthetic fixture pass.
+
+## Alpha002 — checked reference loading and partition inventory
+
+The reference loader now maps a restricted ARM64 ELF64 executable or
+relative-only PIE into bounded Python-owned byte arrays. It checks segment
+bounds, alignment, permissions, overlapping pages, entry mapping, zero-filled
+BSS, and the `R_AARCH64_RELATIVE` relocation using an explicit page-aligned
+load bias. Every relocation is validated before modification. The native
+qualification extracts each fixture body from this checked memory model and
+compares it with the original ELF bytes before invoking the existing compiler.
+
+```bash
+python3 -m unittest discover -s research/moonstone-arm64 -v
+# Checked loading only; never executes the input:
+python3 research/moonstone-arm64/moonstone_loader.py /path/to/known-static-arm64.elf
+```
+
+This is a reference implementation, not a native guest memory manager. It
+rejects PT_INTERP, TLS, symbolic relocations, Android packed relocations, RELR,
+shared libraries without an entry and unsupported dynamic tags. It is limited
+to 64 MiB input and mapped memory; initial stack, auxv, signal delivery,
+dynamic linking, syscall handling, and integration with a checked native
+guest-process runtime are still required. A reference loader pass does not
+mean an Android binary can run.
+
+For an existing extracted partition tree:
+
+```bash
+python3 research/moonstone-arm64/moonstone_inventory.py \
+  --partition "system_a=$MOONSTONE_EXTRACTED_ROOT" > architecture-inventory.json
+```
+
+For seven already verified EROFS image files named system_a.erofs,
+system_b.erofs, vendor_a.erofs, product_a.erofs, system_ext_a.erofs,
+system_dlkm_a.erofs and vendor_dlkm_a.erofs, run as a regular user in
+a disposable development workspace with adequate free storage:
+
+```bash
+bash research/moonstone-arm64/inventory-original-erofs.sh "$HOME/work" "$HOME/work"
+```
+
+The wrapper extracts copies into a new directory without root, loop devices or
+mounts. It does not preserve Android security metadata for rebuilding; it is
+for architecture inspection only. It retains extraction logs and will stop on
+a failed extraction. Do not use it to assemble an Android image. It reads
+direct ELF headers and native APK/APEX ZIP entries by *actual* ELF machine,
+not the directory's advertised ABI. Nested APEX images and compressed APEX
+payloads are explicitly reported as unresolved, not inspected or executed.
+Archive candidates outside named native entries are not claimed covered.
+Keep the full local inventory private.
+
+Alpha002 requires the existing Alpha001 synthetic runtime comparison and the
+new loader and mixed-architecture inventory regression suite. Testing the
+actual seven images is a separate local task; no images are included here.
