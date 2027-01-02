@@ -30,13 +30,30 @@ def fixture_cases():
     for name, (encoding, expected) in FIXTURES.items():
         body = words(encoding)
         yield name, body, expected, [(len(body)+4, 93, expected, 0)]
-    # Both cases require a genuine error result from the modeled service,
-    # followed by a second native engine invocation at the return PC.
-    body = words([movz(0, 99), movz(1, 0), movz(2, 1), movz(8, 64),
+    # Independently isolate the descriptor error from the pointer error.
+    # MOVZ X1,#0x40,LSL#16; ADD X1,X1,#0x100 -> readable ELF entry.
+    require(ENTRY == 0x400100, "fixture address encoding changed")
+    pointer = [0xD2A00801, add(1, 1, 0x100)]
+    # MOVN X0,#0 gives -1, not a potentially inherited descriptor.
+    body = words([0x92800000, *pointer, movz(2, 1), movz(8, 64),
                   SVC_WORD, add(0, 0, 51)])
-    yield "resume_ebadf", body, 42, [(16, 64, 99, -9), (len(body)+4, 93, 42, 0)]
+    yield "resume_ebadf", body, 42, [(20, 64, MASK64, -9), (len(body)+4, 93, 42, 0)]
+    # Valid stdout and invalid pointer: EFAULT, separate from EBADF.
+    body = words([movz(0, 1), movz(1, 0), movz(2, 1), movz(8, 64),
+                  SVC_WORD, add(0, 0, 56)])
+    yield "resume_efault", body, 42, [(16, 64, 1, -14), (len(body)+4, 93, 42, 0)]
+    # Valid descriptor and readable pointer; first byte of MOVZ X0,#1 is ASCII space.
+    body = words([movz(0, 1), *pointer, movz(2, 1), movz(8, 64),
+                  SVC_WORD, add(0, 0, 41)])
+    require(body[:1] == b" ", "fixture stdout byte changed")
+    yield "resume_write", body, 42, [(20, 64, 1, 1), (len(body)+4, 93, 42, 0)]
     body = words([movz(8, 65535), SVC_WORD, add(0, 0, 55)])
     yield "resume_enosys", body, 17, [(4, 65535, 0, -38), (len(body)+4, 93, 17, 0)]
+
+
+WRITE_ARGS = {"resume_ebadf": (ENTRY, 1), "resume_efault": (0, 1),
+              "resume_write": (ENTRY, 1)}
+STDOUT = {"resume_write": " "}
 
 
 def uint(value, width=64):
@@ -56,7 +73,7 @@ def check_registers(state):
             "invalid native vector state")
 
 
-def check_trap(report, payload, expected_pc, syscall, incoming_x0, sp):
+def check_trap(report, payload, expected_pc, syscall, incoming_x0, sp, write_args=None):
     require(report.get("kind") == "native_block_run" and report.get("source_sha256") == sha(payload)
             and report.get("guest_base") == ENTRY, "native trap source identity mismatch")
     require(report.get("pc") == expected_pc, "wrong native trap PC")
@@ -73,6 +90,9 @@ def check_trap(report, payload, expected_pc, syscall, incoming_x0, sp):
     check_registers(state)
     require(state["sp"] == sp and state["x"][8] == syscall and state["x"][0] == incoming_x0,
             "native syscall register/stack mismatch")
+    if write_args is not None:
+        require(syscall == 64 and tuple(state["x"][1:3]) == write_args,
+                "native write pointer/count mismatch")
     require(report.get("complete_binary_verified") is False, "unexpected whole binary claim")
     return state
 
@@ -93,7 +113,10 @@ def run_case(name, body, expected, traps, engine, qemu, case):
     row = {"name": name, "expected_exit": expected, "elf_sha256": sha(elf),
            "payload_sha256": sha(payload), "qemu": reference, "native_traps": [], "status": "failed"}
     try:
-        require(reference["exit_code"] == expected, "QEMU exit mismatch")
+        require(reference["exit_code"] == expected,
+                f"QEMU exit mismatch: expected {expected}, got {reference['exit_code']}")
+        require(reference["stdout"] == STDOUT.get(name, "") and reference["stderr"] == "",
+                "QEMU fixture output mismatch")
         # The SP is just a register value here: the fixed generated code never
         # accesses guest memory or native host stack addresses.
         state = {"x": [0]*31, "sp": proc.sp, "nzcv": 0, "v": [[0,0] for _ in range(32)],
@@ -110,7 +133,8 @@ def run_case(name, body, expected, traps, engine, qemu, case):
             require(execution["exit_code"] == 0,
                     "native trap run failed: " + execution["stderr"][-1000:].strip())
             report = json.loads(execution["stdout"])
-            native_state = check_trap(report, payload, ENTRY+offset, syscall, incoming, proc.sp)
+            native_state = check_trap(report, payload, ENTRY+offset, syscall, incoming, proc.sp,
+                                      WRITE_ARGS.get(name) if syscall == 64 else None)
             proc.pc = report["pc"]
             proc.registers = list(native_state["x"])
             result = proc.dispatch_svc()
@@ -123,6 +147,9 @@ def run_case(name, body, expected, traps, engine, qemu, case):
             state = {**native_state, "x": list(proc.registers)}
         require(proc.exit_status == expected and proc.exit_status == reference["exit_code"],
                 "final reference/native/QEMU exit result mismatch")
+        require(bytes(proc.stdout) == reference["stdout"].encode("ascii") and
+                bytes(proc.stderr) == reference["stderr"].encode("ascii"),
+                "reference/native/QEMU output mismatch")
         row["handoff"] = proc.report(elf)
         row["native_x8_verified"] = True
         row["native_resume_count"] = len(traps)-1

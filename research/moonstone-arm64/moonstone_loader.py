@@ -28,6 +28,7 @@ MAX_MEMORY = 64 * 1024**2
 MAX_RELOCS = 100_000
 MAX_DYNAMIC = 4096
 DT_NULL, DT_RELA, DT_RELASZ, DT_RELAENT = 0, 7, 8, 9
+DT_RELRSZ, DT_RELR, DT_RELRENT = 35, 36, 37
 DT_RELACOUNT, DT_FLAGS_1 = 0x6ffffff9, 0x6ffffffb
 DF_1_PIE = 0x08000000
 R_AARCH64_RELATIVE = 1027
@@ -64,6 +65,8 @@ class GuestImage:
         self.entry = entry
         self.bias = bias
         self.relocated = 0
+        self.rela_relocated = 0
+        self.relr_relocated = 0
 
     def locate(self, address, size, flags=0, file_backed=False):
         require(type(address) is int and type(size) is int and
@@ -92,6 +95,8 @@ class GuestImage:
             "kind": "moonstone_reference_elf_load", "source_sha256": sha(source),
             "entry": self.entry, "load_bias": self.bias,
             "relative_relocations": self.relocated,
+            "rela_relocations": self.rela_relocated,
+            "relr_relocations": self.relr_relocated,
             "segments": [{"address": r.address, "end": r.end, "flags": r.flags,
                           "file_bytes": r.file_size, "memory_bytes": len(r.data),
                           "loaded_sha256": sha(r.data)} for r in self.regions],
@@ -115,7 +120,8 @@ def dynamic_relocate(image, source, headers, planned):
     require(len(backing) == 1, "dynamic table is not backed by its declared file range")
     table = image.read(checked_address(image.bias, va), filesz, file_backed=True)
     require(table == source[off:off + filesz], "dynamic table mismatch")
-    allowed = {DT_RELA, DT_RELASZ, DT_RELAENT, DT_RELACOUNT, DT_FLAGS_1}
+    allowed = {DT_RELA, DT_RELASZ, DT_RELAENT, DT_RELACOUNT, DT_FLAGS_1,
+               DT_RELR, DT_RELRSZ, DT_RELRENT}
     tags = {}
     terminated = False
     for tag, value in DYN.iter_unpack(table):
@@ -127,33 +133,73 @@ def dynamic_relocate(image, source, headers, planned):
         tags[tag] = value
     require(terminated, "unterminated dynamic table")
     require(tags.get(DT_FLAGS_1, 0) & ~DF_1_PIE == 0, "unsupported dynamic flags")
-    rel_fields = {DT_RELA, DT_RELASZ, DT_RELAENT}
-    if not rel_fields.intersection(tags):
-        require(not tags.get(DT_RELACOUNT, 0), "relative count without table")
-        return
-    require(rel_fields.issubset(tags), "incomplete RELA table metadata")
-    size, entsize = tags[DT_RELASZ], tags[DT_RELAENT]
-    require(entsize == RELA.size and size % entsize == 0 and
-            size // entsize <= MAX_RELOCS, "invalid RELA table length")
-    count = size // entsize
-    require(tags.get(DT_RELACOUNT, 0) <= count, "relative count exceeds table")
-    if not count:
-        return
-    records = image.read(checked_address(image.bias, tags[DT_RELA]), size, file_backed=True)
-    # Validate every relocation before mutating the image. Symbols, text
-    # relocations, Android packed relocs and RELR are deliberately rejected.
+    # Stage both tables and validate every target before writing to memory.
+    # No symbols, Android APS2 packed relocations, text relocations, or host
+    # pointers. Standard ELF64 RELR entries use implicit addends in the image.
     writes = {}
-    for target, info, addend in RELA.iter_unpack(records):
-        require(info == R_AARCH64_RELATIVE, "unsupported relocation type or symbol")
+    def stage(target, value, implicit=False):
         address = checked_address(image.bias, target)
-        value = checked_address(image.bias, addend)
-        require(address % 8 == 0 and address not in writes, "unaligned or duplicate relocation target")
-        region, _ = image.locate(address, 8, PF_W)
+        require(address % 8 == 0 and address not in writes,
+                "unaligned or duplicate relocation target")
+        require(len(writes) < MAX_RELOCS, "combined relocation limit exceeded")
+        region, _ = image.locate(address, 8, PF_W | (PF_R if implicit else 0))
         require(not region.flags & PF_X, "relocation into executable memory")
-        writes[address] = value
+        writes[address] = checked_address(image.bias, value)
+
+    rel_fields = {DT_RELA, DT_RELASZ, DT_RELAENT}
+    if rel_fields.intersection(tags):
+        require(rel_fields.issubset(tags), "incomplete RELA table metadata")
+        size, entsize = tags[DT_RELASZ], tags[DT_RELAENT]
+        require(entsize == RELA.size and size % entsize == 0 and
+                size // entsize <= MAX_RELOCS, "invalid RELA table length")
+        count = size // entsize
+        require(tags.get(DT_RELACOUNT, 0) <= count, "relative count exceeds table")
+        if count:
+            records = image.read(checked_address(image.bias, tags[DT_RELA]), size, file_backed=True)
+            for target, info, addend in RELA.iter_unpack(records):
+                require(info == R_AARCH64_RELATIVE, "unsupported relocation type or symbol")
+                stage(target, addend)
+    else:
+        require(not tags.get(DT_RELACOUNT, 0), "relative count without table")
+    rela_count = len(writes)
+
+    relr_fields = {DT_RELR, DT_RELRSZ, DT_RELRENT}
+    if relr_fields.intersection(tags):
+        require(relr_fields.issubset(tags), "incomplete RELR table metadata")
+        size, entsize = tags[DT_RELRSZ], tags[DT_RELRENT]
+        require(entsize == 8 and size % entsize == 0 and
+                size // entsize <= MAX_RELOCS, "invalid RELR table length")
+        if size:
+            table_addr = checked_address(image.bias, tags[DT_RELR])
+            require(table_addr % 8 == 0, "unaligned RELR table")
+            records = image.read(table_addr, size, file_backed=True)
+            cursor = None
+            def implicit(target):
+                address = checked_address(image.bias, target)
+                addend = struct.unpack("<Q", image.read(address, 8))[0]
+                stage(target, addend, True)
+            for (word,) in struct.iter_unpack("<Q", records):
+                if word & 1 == 0:
+                    require(word % 8 == 0 and (cursor is None or word >= cursor),
+                            "unaligned or backward RELR direct entry")
+                    implicit(word)
+                    cursor = word + 8
+                else:
+                    require(cursor is not None, "RELR bitmap without direct entry")
+                    require(cursor + 63*8 <= MAX_VA - image.bias,
+                            "RELR bitmap cursor overflow")
+                    bitmap = word >> 1
+                    # Bit 0 of this shifted value is the next eight-byte slot.
+                    while bitmap:
+                        bit = (bitmap & -bitmap).bit_length() - 1
+                        implicit(cursor + bit*8)
+                        bitmap &= bitmap - 1
+                    cursor += 63*8
     for address, value in writes.items():
         image.write_u64(address, value)
     image.relocated = len(writes)
+    image.rela_relocated = rela_count
+    image.relr_relocated = len(writes) - rela_count
 
 
 def load_image(source, bias=0):
