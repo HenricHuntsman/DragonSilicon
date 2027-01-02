@@ -23,7 +23,7 @@ def aps(*values):
 
 
 def fixture(name="libconsumer.so",machine=EM_AARCH64,needed=(),symbols=(),rela=(),
-            plt=(),relr=(),packed=None,relro=False,initial=(),extra=()):
+            plt=(),relr=(),packed=None,relro=False,initial=(),extra=(),property_note=None):
     # Each symbol: name, info, visibility, section, value, size.
     data=bytearray(0x4000); strings=bytearray(b"\0")
     def string(s):
@@ -55,6 +55,9 @@ def fixture(name="libconsumer.so",machine=EM_AARCH64,needed=(),symbols=(),rela=(
     ph=[(1,5,0,0,0,0x1000,0x1000,0x1000),(1,6,0x2000,0x2000,0,0x2000,0x2000,0x1000),
         (2,4,0x400,0x400,0,len(dyn),len(dyn),8)]
     if relro:ph.append((m.PT_RELRO,4,0x2000,0x2000,0,0x1000,0x1000,1))
+    if property_note is not None:
+        data[0x380:0x380+len(property_note)]=property_note
+        ph.append((m.PT_GNU_PROPERTY,4,0x380,0x380,0,len(property_note),len(property_note),8))
     ident=b"\x7fELF\x02\x01\x01"+bytes(9)
     header=ELF64.pack(ident,3,machine,1,0,ELF64.size,0,0,ELF64.size,PH64.size,len(ph),0,0,0)
     table=header+b"".join(PH64.pack(*p) for p in ph);data[:len(table)]=table
@@ -144,3 +147,17 @@ class LinkTest(unittest.TestCase):
         s={"libconsumer.so":(fixture(machine=EM_X86_64,symbols=[("w",0x21,0,0,0,0)],
             rela=[(0x2000,(1<<32)|6,1)]),BASE)}
         with self.assertRaisesRegex(ElfError,"nonzero addend"):self.link(s)
+
+    def test_gnu_properties(self):
+        for machine,key,value in ((EM_AARCH64,0xc0000000,3),(EM_X86_64,0xc0000002,3)):
+            note=struct.pack("<III4sIIII",4,16,5,b"GNU\0",key,4,value,0)
+            _,report=self.link(spec(machine,property_note=note))
+            self.assertEqual(report["objects"][0]["gnu_properties"],
+                             [{"type":key,"bits":value,"enforced":False}])
+            self.assertFalse(report["native_execution"])
+    def test_bad_gnu_properties(self):
+        for key,length,value,pad in ((0xc0000002,4,4,0),(0xc0000002,4,1,1),
+                                      (0xdead,4,1,0),(0xc0000002,8,1,0)):
+            note=struct.pack("<III4sIIII",4,16,5,b"GNU\0",key,length,value,pad)
+            with self.assertRaisesRegex(ElfError,"unsupported GNU property"):
+                self.link(spec(EM_X86_64,property_note=note))

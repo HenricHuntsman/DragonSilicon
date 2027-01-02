@@ -10,7 +10,9 @@ python3 moonstone_dynlink.py --root libconsumer.so \
   --object libprovider.so=0x200000=libprovider.so
 ```
 
-Supported: little-endian ELF64 ET_DYN for AArch64 or x86-64, explicit distinct page-aligned bases, bounded file-backed SysV hash and symbol tables, acyclic DT_NEEDED closure, limited global/weak/local symbols, RELA RELATIVE/ABS64/GLOB_DAT/JUMP_SLOT, RELR and Android APS2 RELA. Relocations are validated before writes, targets are writable non-executable pages, exact page-aligned RELRO is sealed after relocation; no host pointers are created. This model refuses mixed architectures, unresolved strong/ambiguous definitions, W+X, text relocations, unsupported metadata and cyclic dependency graphs. It does not implement ELF interposition, GNU hash-only binaries, GNU symbol versions, TLS, constructors, IFUNC, PLT lazy binding, GNU properties, Android namespaces, interpreter loading, general RELRO rounding or Bionic.
+Supported: little-endian ELF64 ET_DYN for AArch64 or x86-64, explicit distinct page-aligned bases, bounded file-backed SysV hash and symbol tables, acyclic DT_NEEDED closure, limited global/weak/local symbols, RELA RELATIVE/ABS64/GLOB_DAT/JUMP_SLOT, RELR and Android APS2 RELA. Relocations are validated before writes, targets are writable non-executable pages, exact page-aligned RELRO is sealed after relocation; no host pointers are created. This model refuses mixed architectures, unresolved strong/ambiguous definitions, W+X, text relocations, unsupported metadata and cyclic dependency graphs. It does not implement ELF interposition, GNU hash-only binaries, GNU symbol versions, TLS, constructors, IFUNC, PLT lazy binding, unrecognized GNU properties, Android namespaces, interpreter loading, general RELRO rounding or Bionic.
+
+Recognized GNU property notes are strictly parsed and reported, not enforced; this is not CET, BTI, PAC or GCS execution support.
 
 ## Lift raw AArch64 instruction bytes
 

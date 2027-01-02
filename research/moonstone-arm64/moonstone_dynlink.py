@@ -11,7 +11,7 @@ import json
 import re
 import struct
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from moonstone_lab import ELF64, PH64, ELF_MAGIC, EM_AARCH64, EM_X86_64, ElfError, require, sha
@@ -25,6 +25,7 @@ MAX_STRINGS = 256 * 1024
 MAX_VA = 1 << 64
 PT_LOAD, PT_DYNAMIC, PT_INTERP, PT_TLS = 1, 2, 3, 7
 PT_RELRO, PT_STACK = 0x6474e552, 0x6474e551
+PT_GNU_PROPERTY = 0x6474e553
 DT_NEEDED, DT_HASH, DT_STRTAB, DT_SYMTAB, DT_RELA, DT_RELASZ, DT_RELAENT = 1, 4, 5, 6, 7, 8, 9
 DT_STRSZ, DT_SYMENT, DT_SONAME, DT_PLTSZ, DT_PLTREL, DT_JMPREL = 10, 11, 14, 2, 20, 23
 DT_RELR, DT_RELRSZ, DT_RELRENT = 36, 35, 37
@@ -108,6 +109,7 @@ class Obj:
     symbols: list
     tags: dict
     relro: tuple | None
+    properties: list = field(default_factory=list)
 
     def read(self, address, size):
         return self.image.read(checked_address(self.image.bias, address), size, PF_R, True)
@@ -126,7 +128,7 @@ def parse_object(name, source, bias, memory_budget=MAX_MEMORY):
     regions, ranges, loads = [], [], []
     for typ, prot, off, va, _, filesz, memsz, align in sorted(headers, key=lambda h:h[3]):
         require(typ not in (PT_INTERP,PT_TLS), "interpreter or TLS requires full runtime")
-        require(typ in (0,PT_LOAD,PT_DYNAMIC,PT_RELRO,PT_STACK,4,6,0x6474e550),
+        require(typ in (0,PT_LOAD,PT_DYNAMIC,PT_RELRO,PT_STACK,4,6,0x6474e550,PT_GNU_PROPERTY),
                 "unsupported program header")
         if typ == PT_STACK:
             require(not prot & PF_X, "executable stack refused")
@@ -172,6 +174,31 @@ def parse_object(name, source, bias, memory_budget=MAX_MEMORY):
     require(terminated and tags.get(DT_FLAGS,0)&~8==0 and tags.get(DT_FLAGS_1,0)&~0x08000001==0,
             "unsupported flags or missing dynamic terminator")
     obj=Obj(name,machine,sha(source),image,[],[],tags,None)
+    # GNU property notes describe runtime ISA/security contracts. This
+    # non-executing reference linker records recognized contracts rather than
+    # claiming CET/BTI/PAC enforcement or native eligibility.
+    props=[h for h in headers if h[0]==PT_GNU_PROPERTY]
+    require(len(props)<=1,"duplicate GNU property program header")
+    if props:
+        _,prot,off,va,_,size,memsz,align=props[0]
+        require(prot==PF_R and align==8 and off%8==0 and va%8==0 and
+                16<=size==memsz<=4096 and size%8==0 and
+                sum(lva<=va and va+size<=lva+lsz and loff+va-lva==off
+                    for loff,lva,lsz in loads)==1,"invalid GNU property mapping")
+        note=obj.read(va,size)
+        namesz,descsz,typ=struct.unpack_from("<III",note)
+        require(namesz==4 and typ==5 and note[12:16]==b"GNU\0" and
+                descsz==size-16 and descsz>0,"invalid GNU property note")
+        masks=({0xc0000002:3,0xc0008002:15,0xc0010002:15}
+               if machine==EM_X86_64 else {0xc0000000:7})
+        cursor=16; last=-1
+        while cursor<len(note):
+            require(cursor+16<=len(note),"truncated GNU property")
+            key,length,value,pad=struct.unpack_from("<IIII",note,cursor)
+            require(key>last and key in masks and length==4 and
+                    value&~masks[key]==0 and pad==0,"unsupported GNU property")
+            obj.properties.append({"type":key,"bits":value,"enforced":False})
+            last=key;cursor+=16
     fields={DT_HASH,DT_STRTAB,DT_STRSZ,DT_SYMTAB,DT_SYMENT}
     require(fields.issubset(tags) and tags[DT_SYMENT]==SYMBOL.size and
             0 < tags[DT_STRSZ] <= MAX_STRINGS, "bounded SysV symbol/string tables required")
@@ -356,6 +383,7 @@ def link(specs, root):
     report={"kind":"moonstone_reference_dynamic_link","machine":objects[root].machine,"root":root,
             "objects":[{"name":o.name,"source_sha256":o.source_hash,"needed":o.needed,
                         "bias":o.image.bias,"relro_sealed":bool(o.relro),
+                        "gnu_properties":o.properties,
                         "segments":[{"address":r.address,"end":r.end,"flags":r.flags,
                                      "sha256":sha(r.data)} for r in o.image.regions]} for o in objects.values()],
             "relocations":[{"object":o.name,"address":a,"value":v,"table":t,"provider":p}
