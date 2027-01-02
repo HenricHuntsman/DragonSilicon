@@ -150,10 +150,10 @@ def report(payload, offset, syscall, incoming, sp=process.STACK_TOP-256):
 
 
 class NativeTrapContract(unittest.TestCase):
-    def test_all_six_fixtures_bind_real_svc_offsets(self):
+    def test_all_eight_fixtures_bind_real_svc_offsets(self):
         rows=list(native.fixture_cases())
-        self.assertEqual(len(rows),6)
-        self.assertEqual(sum(len(r[3])-1 for r in rows),2)
+        self.assertEqual(len(rows),8)
+        self.assertEqual(sum(len(r[3])-1 for r in rows),4)
         for name,body,expected,traps in rows:
             payload=body+lab.EXIT_WRAPPER
             for off,n,x0,_ in traps:
@@ -184,7 +184,7 @@ class NativeTrapContract(unittest.TestCase):
                 native.check_trap(r,payload,lab.ENTRY+off,n,x0,clean["state"]["sp"])
 
     def test_mocked_driver_preserves_state_and_resumes_at_return_pc(self):
-        name,body,expected,traps=list(native.fixture_cases())[-2]
+        name,body,expected,traps=next(r for r in native.fixture_cases() if r[0]=="resume_ebadf")
         payload=body+lab.EXIT_WRAPPER
         native_calls=[]
         def fake(command,cwd,timeout=60):
@@ -196,11 +196,13 @@ class NativeTrapContract(unittest.TestCase):
             if i:
                 self.assertEqual(state["x"][0],(-9)&process.MASK64)
                 self.assertEqual(state["x"][10],0x1234)
-                self.assertEqual(int(command[command.index("--entry")+1],16),lab.ENTRY+20)
+                self.assertEqual(int(command[command.index("--entry")+1],16),lab.ENTRY+traps[0][0]+4)
             native_calls.append(state)
             off,n,x0,_=traps[i]
             r=report(payload,off,n,x0,state["sp"])
             r["state"]["x"][10]=0x1234
+            if n==64:
+                r["state"]["x"][1:3]=list(native.WRITE_ARGS[name])
             return {"exit_code":0,"stdout":json.dumps(r),"stderr":""}
         with tempfile.TemporaryDirectory() as temp, patch.object(native,"run_command",fake):
             r=native.run_case(name,body,expected,traps,Path("engine-test"),"qemu-test",Path(temp)/name)

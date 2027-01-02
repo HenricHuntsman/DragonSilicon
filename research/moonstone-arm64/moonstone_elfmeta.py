@@ -1,6 +1,7 @@
 """Bounded direct-file ELF loader/dependency metadata inspection (no execution)."""
 from __future__ import annotations
 
+import hashlib
 import struct
 
 from moonstone_inventory import elf_arch
@@ -12,6 +13,11 @@ MAX_PH = 256
 MAX_DYNAMIC = 4096
 MAX_STRINGS = 256*1024
 MAX_INTERP = 4096
+MAX_TLS_TEMPLATE = 1024*1024
+DT_RELA, DT_RELASZ, DT_RELAENT = 7,8,9
+DT_RELRSZ, DT_RELR, DT_RELRENT = 35,36,37
+DT_ANDROID_REL, DT_ANDROID_RELSZ = 0x6000000f,0x60000010
+DT_ANDROID_RELA, DT_ANDROID_RELASZ = 0x60000011,0x60000012
 MAX_TOTAL_BYTES = 64*1024*1024
 
 
@@ -58,23 +64,42 @@ class MetadataInspector:
         result = {"status": "inspected_program_headers", "elf_type": {1:"relocatable",2:"executable",3:"shared_or_pie"}.get(etype,"other"),
                   "interpreter": None, "needed": [], "soname": None, "rpath": None, "runpath": None,
                   "has_tls": False, "has_relro": False, "has_dynamic": False,
+                  "tls_template": None, "relocation_table_hints": {},
                   "dependency_graph_complete": False}
         segments = []
+        tls_segments = []
         if phnum:
             data=read(phoff,phnum*phentsize)
             for i in range(phnum):
                 raw=struct.unpack_from(pformat,data,i*phentsize)
                 if wide:
-                    typ, _, off, va, _, filesz, memsz, _=raw
+                    typ, _, off, va, _, filesz, memsz, align=raw
                 else:
-                    typ, off, va, _, filesz, memsz, _, _=raw
+                    typ, off, va, _, filesz, memsz, _, align=raw
                 if typ in (PT_LOAD,PT_DYNAMIC,PT_INTERP,PT_TLS):
                     require(off <= size and filesz <= size-off, "segment outside file")
                 if typ == PT_LOAD:
                     require(filesz <= memsz, "invalid file-backed load extent")
                 segments.append((typ,off,va,filesz))
+                if typ==PT_TLS:
+                    tls_segments.append((off,va,filesz,memsz,align))
         result["has_tls"] = any(s[0]==PT_TLS for s in segments)
         result["has_relro"] = any(s[0]==PT_GNU_RELRO for s in segments)
+        require(len(tls_segments)<=1,"multiple TLS templates")
+        if tls_segments:
+            off,va,filesz,memsz,align=tls_segments[0]
+            require(filesz<=memsz<=MAX_TLS_TEMPLATE,"TLS template extent exceeds inspection policy")
+            require(align in (0,1) or (align & (align-1)==0 and va%align==off%align),
+                    "invalid TLS alignment")
+            if filesz:
+                backing=[s for s in segments if s[0]==PT_LOAD and s[2]<=va and
+                         va-s[2]<=s[3] and filesz<=s[3]-(va-s[2]) and s[1]+va-s[2]==off]
+                require(len(backing)==1,"TLS template not uniquely file-backed by LOAD")
+            raw=read(off,filesz)
+            result["tls_template"]={"file_offset":off,"virtual_address":va,
+                "initialized_bytes":filesz,"memory_bytes":memsz,"zero_fill_bytes":memsz-filesz,
+                "alignment":max(align,1),"initialized_sha256":hashlib.sha256(raw).hexdigest(),
+                "thread_runtime_implemented":False}
         interps = [s for s in segments if s[0]==PT_INTERP]
         require(len(interps)<=1, "multiple interpreters")
         if interps:
@@ -103,6 +128,18 @@ class MetadataInspector:
             values=[v for t,v in entries if t==tag]
             require(len(values)<=1,"duplicate singleton dynamic tag")
             return values[0] if values else None
+        for label, trio in (
+                ("rela",(DT_RELA,DT_RELASZ,DT_RELAENT)),
+                ("relr",(DT_RELR,DT_RELRSZ,DT_RELRENT)),
+                ("android_packed_rel",(DT_ANDROID_REL,DT_ANDROID_RELSZ)),
+                ("android_packed_rela",(DT_ANDROID_RELA,DT_ANDROID_RELASZ))):
+            fields=[single(tag) for tag in trio]
+            if any(v is not None for v in fields):
+                result["relocation_table_hints"][label]={
+                    "address":fields[0],"bytes":fields[1],
+                    "entry_bytes":fields[2] if len(fields)==3 else None,
+                    "all_tags_present":all(v is not None for v in fields),
+                    "entries_validated":False}
         if not any(t in (DT_NEEDED,DT_SONAME,DT_RPATH,DT_RUNPATH) for t,_ in entries):
             return result
         addr,length=single(DT_STRTAB),single(DT_STRSZ)

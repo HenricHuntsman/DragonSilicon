@@ -393,3 +393,57 @@ compatibility; kernel modules and hardware/HAL qualification; isolated
 actual Android boot; AI candidate generation and end-to-end reviewed
 rollback. These remain explicit blockers, not implemented by the synthetic
 IR and candidate-planning work.
+
+## Alpha007 — isolate syscall errors; standard RELR and TLS template analysis
+
+The SHA-256-verified Alpha006 GitHub Actions artifact from run 53227651758
+(artifact 18436463089) establishes: four ARM64 arithmetic/native-QEMU
+fixtures passed; native SVC qualification was 5/6, with only
+`resume_ebadf` failing before native execution. QEMU returned exit 37 rather
+than 42. The old fixture called write with an invalid descriptor AND a null
+buffer; 37 is consistent with QEMU returning EFAULT (-14 + 51), not the
+expected EBADF (-9 + 51). This was a mixed-invalid-input test, not proven
+native resume failure. The other resumed ENOSYS fixture passed. Alpha006 also
+passed 12 native and 8 cross source rebuilds, 26 native and 16 cross portable
+IR rebuilds, and the Linux/macOS/Windows CI jobs. Alpha004/005 Rust
+regression steps passed, though their overall workflows failed at the SVC
+qualification step.
+
+Alpha007 isolates errno conditions:
+- EBADF: descriptor -1, mapped readable ELF entry, one byte.
+- EFAULT: valid stdout descriptor, null buffer, one byte.
+- Successful write: valid stdout descriptor and mapped readable ELF entry,
+  containing a known ASCII space. Verify output bytes as well as exit status.
+- ENOSYS and previous arithmetic fixtures remain.
+The receipt contract now checks the real native X1/X2 pointer and count on
+write, final output agreement between modeled syscall service and QEMU, and
+includes the observed QEMU exit value on failure. All generated fixtures
+still use only fixed instructions, with no native guest memory dereference.
+The observed 5/6 result is from Alpha006; corrected eight-fixture native
+qualification requires a fresh hosted run.
+
+The reference ARM64 ELF64 loader now supports standard DT_RELR /
+DT_RELRSZ / DT_RELRENT tables. It decodes direct offsets and 63-slot bitmap
+entries, reads implicit addends from mapped reference memory, rejects invalid
+alignment, backwards entries, invalid targets, duplicates across RELA and
+RELR and budget/overflow violations, and validates both tables before
+performing any relocation write. All targets must be writable,
+non-executable reference regions. No guest instructions are executed.
+This supersedes the earlier Alpha002 restriction on standard RELR only.
+Android-specific APS2 packed relocations, symbolic/dynamic linker support,
+native memory isolation, PT_INTERP, actual PT_TLS runtime and RELRO
+enforcement remain unsupported. Monotonic RELR entries and bounded memory
+are conservative reference policy, not full ELF linker coverage.
+
+The read-only ELF metadata scanner reports TLS initialized size, zero-fill
+size, alignment and initialized-data hash, validating file range and unique
+LOAD backing. It also records standard RELA/RELR and Android packed
+relocation table metadata hints without treating the actual entries as
+validated. TLS template presence does not implement a real thread pointer,
+Bionic layout, dynamic TLS or thread service.
+
+Local verification: 128 offline tests pass; source syntax and workflow
+configuration validated. The new loader/metadata tests are synthetic,
+including mixed RELA/RELR, BSS targets, direct and consecutive bitmap
+entries and rejected malformed tables. Real Googlebook/Moonstone images
+are still unavailable in this environment.
