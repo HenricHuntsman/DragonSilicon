@@ -1,0 +1,63 @@
+{
+  "base": "4ab6adade998225aa047fa46465d8c9c03da7b60",
+  "recovery_commit": "63a1ebd886592f02a8a87ce30dfcf57453da8528",
+  "baseline_python_blobs_verified": 46,
+  "initial_tests": {
+    "total": 268,
+    "failures": 3,
+    "errors": 13
+  },
+  "final_tests": {
+    "total": 268,
+    "passed": 268,
+    "failed": 0,
+    "skipped": 0
+  },
+  "native_baseline": {
+    "host": "x86_64",
+    "host_os": "Linux",
+    "synthetic_only": true,
+    "dragonbridge_sha256": "d4bbe4524c1ae2f33eb45908cae181f406bb53cfa5f2390c0852fc11c647c5f1",
+    "fixtures": 32,
+    "native_passed": 64,
+    "oracle_passed": 32,
+    "passed": 64,
+    "failed": 0
+  },
+  "relocation": {
+    "source_count": 2,
+    "native_passed": 16,
+    "native_total": 16,
+    "dragonbridge_passed": 8,
+    "dragonbridge_total": 8,
+    "llvm_requested": true,
+    "osxcross_requested": false,
+    "dragonbridge_sha256": "d4bbe4524c1ae2f33eb45908cae181f406bb53cfa5f2390c0852fc11c647c5f1"
+  },
+  "rust_compile": "not_run_toolchain_unavailable",
+  "qemu_boot": "not_run",
+  "mac_native": "not_run",
+  "darling": "not_run",
+  "osxcross": "not_run",
+  "source_blobs": {
+    "crates/stela-compiler/tests/alpha010_portable.rs": "d63deb9147feb9027b478a866198e561bb08c641",
+    "crates/stela-engine/src/floating.rs": "bdb567f31bfb6bd49afc2a0fc8e35a43f60b76fd",
+    "crates/stela-engine/src/floating/arithmetic/tests/native.rs": "f2a9a8b9e6a7810cac5cc7a3235f88f901cc501a",
+    "crates/stela-engine/src/floating/minmax/tests/native.rs": "caa0cad4f5f5ebdc3a5a99cd057e9c9b53fb0a9d",
+    "crates/stela-engine/src/floating/mxcsr_test.rs": "4d7fc13e1f4b2bac673ed20c751b451d1dfbe5e1",
+    "crates/stela-engine/src/floating/tests.rs": "2806c1a9255b78c24e09f7d3d0bbb976f0d8d8e1",
+    "crates/stela-engine/src/floating/tests/fused_native.rs": "cd805d587060ea8ceaa1527ec022ab2ea8bc02cf",
+    "crates/stela-engine/tests/alpha010_portable.rs": "c15c6b053fac315d0f741f01b18e0ac7a2a3f4ee",
+    "research/moonstone-arm64/alpha010-legacy-register.csv": "8070265c5e2b8027101a7cde45dd62e5cde8f2cf",
+    "research/moonstone-arm64/moonstone_convert.py": "264dec5af13717b70ce0d0b98a563c7fd48a7e19",
+    "research/moonstone-arm64/moonstone_host.py": "a9bfa422a977b6996e82b0c20e5938a276e56bb8",
+    "research/moonstone-arm64/moonstone_inventory.py": "671ecadf27848bd4ce82beeaa3bba04c95e90a12",
+    "research/moonstone-arm64/moonstone_lab.py": "20dd5bad6d6899081d102d0e7f60554ca604af11",
+    "research/moonstone-arm64/moonstone_legacy_audit.py": "d38bef4a58aedf9abb7ad1a6b0040a4c0924c551",
+    "research/moonstone-arm64/moonstone_loader.py": "0a21751b47b1bebe732e50688ce95aa358faf354",
+    "research/moonstone-arm64/moonstone_portir.py": "1bf43a9feaec0d2cbc5956b7d8fbb018aae6f764",
+    "research/moonstone-arm64/moonstone_repair.py": "a1354d865e6f9333c234bf79c84764d0416eb841",
+    "research/moonstone-arm64/test_moonstone_alpha009.py": "1a1644609a760a19f91de439107e33b238adc72c",
+    "research/moonstone-arm64/test_moonstone_alpha010.py": "9d1155a64018bcb05d401a7f97f0be06a86273a7"
+  }
+}
