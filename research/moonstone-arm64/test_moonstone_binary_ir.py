@@ -1,6 +1,8 @@
 import struct
 import tempfile
 import unittest
+from unittest.mock import patch
+from types import SimpleNamespace
 from pathlib import Path
 
 import moonstone_binary_ir as m
@@ -41,3 +43,12 @@ class BinaryLiftTest(unittest.TestCase):
     def test_requested_oracle_missing(self):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(ElfError,"oracle missing"):
             m.qualify(Path(tmp)/"out",qemu="moonstone-no-such-qemu")
+    def test_oracle_executable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/"guest.elf"
+            def run(cmd,**kwargs):
+                self.assertTrue(p.stat().st_mode & 0o100)
+                self.assertEqual(Path(cmd[1]),p)
+                return SimpleNamespace(returncode=0,stdout=struct.pack("<Q",42),stderr=b"")
+            with patch.object(m.subprocess,"run",side_effect=run):
+                self.assertTrue(m.run_oracle("qemu",p,words([0xd2800540,m.RET]),[],42)["passed"])

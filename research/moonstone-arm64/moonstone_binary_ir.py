@@ -93,6 +93,18 @@ def oracle_elf(raw,args):
     return make_elf(words(before+[0x94000000|len(after)+1]+after)+raw)
 
 
+def run_oracle(emulator,binary,raw,args,expected):
+    binary.write_bytes(oracle_elf(raw,args))
+    binary.chmod(0o700)
+    p=subprocess.run([emulator,str(binary.resolve())],capture_output=True,check=False,timeout=30)
+    result={"passed":p.returncode==0 and p.stdout==struct.pack("<Q",expected),
+            "exit_code":p.returncode,"stdout_hex":p.stdout.hex(),
+            "stderr":p.stderr.decode("utf-8",errors="replace")}
+    if not result["passed"]:
+        print(f"QEMU mismatch {binary.name}: {result}",file=sys.stderr)
+    return result
+
+
 def qualify(out,cc="cc",qemu=None):
     compiler=shutil.which(cc); require(compiler,"native C compiler missing")
     emulator=shutil.which(qemu) if qemu else None
@@ -104,11 +116,7 @@ def qualify(out,cc="cc",qemu=None):
         require(evaluate(program,args)==expected,"IR reference mismatch: "+name)
         oracle=None
         if emulator:
-            binary=out/(name+".elf");binary.write_bytes(oracle_elf(raw,args))
-            p=subprocess.run([emulator,str(binary.resolve())],capture_output=True,check=False,timeout=30)
-            oracle={"passed":p.returncode==0 and p.stdout==struct.pack("<Q",expected),
-                    "exit_code":p.returncode,"stdout_hex":p.stdout.hex(),
-                    "stderr":p.stderr.decode("utf-8",errors="replace")}
+            oracle=run_oracle(emulator,out/(name+".elf"),raw,args,expected)
         for optimization in ("O0","O2"):
             case=out/f"{name}-{optimization}"
             _,receipt=convert(raw,len(args),case)

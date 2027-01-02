@@ -56,10 +56,13 @@ jobs:
             --out "$RUNNER_TEMP/moonstone-portir-native" \
             --cross-out "$RUNNER_TEMP/moonstone-portir-cross"
 
-      - name: Real ELF shared-object linkage and raw ARM64 binary lift
+      - name: Real ELF shared-object linkage
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
           python3 research/moonstone-arm64/moonstone_dynlink_qualify.py --out "$RUNNER_TEMP/moonstone-real-elf"
+      - name: Raw ARM64 binary lift and QEMU differential
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
           python3 research/moonstone-arm64/moonstone_binary_ir.py qualify --out "$RUNNER_TEMP/moonstone-raw-lift" --qemu qemu-aarch64
 
       - name: Build DragonSilicon development engine
