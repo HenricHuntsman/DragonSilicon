@@ -511,3 +511,15 @@ namespaces; RELRO; Bionic TLS; descriptor table/path namespace and thread,
 signal and futex semantics; ARM32 and x86-32 ABI qualification; actual target
 VM kernel/modules, Binder, init, SELinux, ART and graphics. Preserve verified
 boot and security checks. None is implied by a clean inventory or fixture run.
+
+## Alpha009 candidate — legacy compatibility modernization
+
+The existing low-level ELF scanner and loader, inventory, arithmetic converter
+and repair output now share portable checked input handling and exact-byte
+receipts. Host/tool presence is reported by `moonstone_host.py`, not inferred
+as device or guest qualification. The older recovery Rust lineage is audited
+at exact blob IDs, with only narrow MXCSR/capability test changes staged;
+the rest remain review candidates rather than blanket skips or runtime
+fallbacks. See [legacy migration report](LEGACY-MIGRATION-2027.md) and
+[per-file Rust reconciliation](legacy-rust-reconciliation-2027.csv). Preserve
+Alpha008's proven synthetic gates and verify this candidate independently.

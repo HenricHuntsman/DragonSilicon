@@ -244,12 +244,15 @@ fn check(block: &Block, operand: &Operand, mut state: GuestState, caller: u32) -
     }
     let saved = mxcsr();
     set_mxcsr(caller);
+    let effective_csr = mxcsr();
     // SAFETY: this host's owned RX image contains three non-memory instructions
     // under the one-pointer block ABI; source/destination snapshots are private.
     let exit = unsafe { block.mapping.call_block(&mut state) };
     let actual_csr = mxcsr();
     set_mxcsr(saved);
-    assert_eq!(actual_csr, caller, "MXCSR {operand:?}");
+    assert_eq!(mxcsr(), saved, "MXCSR test restore");
+    crate::floating::mxcsr_test::check_requested(caller, effective_csr);
+    assert_eq!(actual_csr, effective_csr, "MXCSR {operand:?}");
     let exit = exit.unwrap();
     assert_eq!(
         exit.next_pc,

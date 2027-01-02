@@ -362,5 +362,7 @@ fn complete_to_integer(
     Ok(())
 }
 
+#[cfg(all(test, feature = "std", target_arch = "x86_64"))]
+mod mxcsr_test;
 #[cfg(test)]
 mod tests;

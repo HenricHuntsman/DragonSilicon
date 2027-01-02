@@ -76,12 +76,12 @@ def stage(baseline,candidate,cases_text,expected_sha,out):
             "results":results,"full_equivalence_verified":False,"native_execution":False,
             "original_modified":False,"automatic_apply":False}
     out.mkdir(parents=True,exist_ok=False)
-    (out/"review.diff").write_text(diff)
-    (out/"review.json").write_text(json.dumps(report,indent=2)+"\n")
+    (out/"review.diff").write_bytes(diff.encode("utf-8"))
+    (out/"review.json").write_bytes((json.dumps(report,indent=2)+"\n").encode("utf-8"))
     # Rejected proposals get evidence only, not a build-ready candidate.
     if not candidate_failures:
-        (out/"candidate.json").write_text(candidate)
-        (out/"candidate.c").write_text(emit_c(after))
+        (out/"candidate.json").write_bytes(candidate.encode("utf-8"))
+        (out/"candidate.c").write_bytes(emit_c(after).encode("utf-8"))
     return report
 
 

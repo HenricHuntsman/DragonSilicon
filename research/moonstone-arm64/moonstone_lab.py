@@ -8,6 +8,7 @@ partition writes are performed.
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -18,16 +19,20 @@ import struct
 import subprocess
 import sys
 from collections import Counter
+from contextlib import contextmanager
 from pathlib import Path
 
 ELF64 = struct.Struct("<16sHHIQQQIHHHHHH")
 PH64 = struct.Struct("<IIQQQQQQ")
 ELF_MAGIC = b"\x7fELF"
-EM_AARCH64, EM_X86_64, EM_ARM = 183, 62, 40
+EM_AARCH64, EM_X86_64, EM_ARM, EM_386 = 183, 62, 40, 3
 PT_LOAD, PT_DYNAMIC, PT_INTERP, PT_TLS = 1, 2, 3, 7
 PF_X, PF_W = 1, 2
 MAX_FILE = 512 * 1024**2
 MAX_PH = 1024
+MAX_SCAN_FILES = 200_000
+MAX_SCAN_DIRS = 200_000
+MAX_SCAN_EXAMPLES = 100
 MAX_VA = 1 << 64
 BASE, OFFSET = 0x400000, 0x100
 ENTRY = BASE + OFFSET
@@ -42,6 +47,53 @@ def require(condition, message):
         raise ElfError(message)
 
 
+def file_identity(info):
+    """Descriptor and path identity, including extent and mutation markers."""
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_size,
+            info.st_mtime_ns, info.st_ctime_ns)
+
+
+@contextmanager
+def checked_regular(path):
+    """Read-only final-component check, with native flags when available.
+
+    On systems without O_NOFOLLOW, compare lstat and descriptor identities
+    before reading and after processing. This is not a sandbox against an
+    adversarial parent directory or all filesystem races.
+    """
+    before_path = os.lstat(path)
+    if not stat.S_ISREG(before_path.st_mode):
+        reason = errno.ELOOP if stat.S_ISLNK(before_path.st_mode) else errno.EINVAL
+        raise OSError(reason, "not a regular non-symlink file", os.fspath(path))
+    flags = os.O_RDONLY
+    for name in ("O_NOFOLLOW", "O_NONBLOCK", "O_BINARY", "O_CLOEXEC"):
+        flags |= getattr(os, name, 0)
+    fd = os.open(path, flags)
+    try:
+        stream = os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+    with stream:
+        before = os.fstat(stream.fileno())
+        require(stat.S_ISREG(before.st_mode) and
+                file_identity(before_path) == file_identity(before),
+                "input replaced before inspection")
+        yield stream, before
+        after = os.fstat(stream.fileno())
+        require(file_identity(before) == file_identity(after) ==
+                file_identity(os.lstat(path)), "input changed or replaced during inspection")
+
+
+def read_bounded(path, limit):
+    require(type(limit) is int and limit >= 0, "invalid input limit")
+    with checked_regular(path) as (stream, meta):
+        require(meta.st_size <= limit, "file exceeds input size limit")
+        data = stream.read(meta.st_size + 1)
+        require(len(data) == meta.st_size, "input changed or short read")
+    return data
+
+
 def exact_read(stream, offset, length, size):
     require(0 <= offset <= size and 0 <= length <= size - offset,
             "ELF structure extends beyond file")
@@ -51,20 +103,28 @@ def exact_read(stream, offset, length, size):
     return result
 
 
-def inspect_stream(stream, size):
-    ident = exact_read(stream, 0, 16, size)
-    require(ident[:4] == ELF_MAGIC, "not an ELF file")
-    require(ident[6] == 1, "unsupported ELF identification version")
-    require(ident[4] in (1, 2) and ident[5] in (1, 2), "invalid ELF class/byte order")
-    endian = "<" if ident[5] == 1 else ">"
-    common = exact_read(stream, 16, 8, size)
-    etype, machine, version = struct.unpack(endian + "HHI", common)
+def elf_identity(header):
+    """One shared strict class/machine/version decoder for all inspection lanes."""
+    require(len(header) >= 24 and header[:4] == ELF_MAGIC, "not an ELF file or truncated header")
+    require(header[6] == 1, "unsupported ELF identification version")
+    require(header[4] in (1, 2) and header[5] in (1, 2), "invalid ELF class/byte order")
+    width = 64 if header[4] == 2 else 32
+    require(len(header) >= (64 if width == 64 else 52), "truncated ELF header")
+    endian = "<" if header[5] == 1 else ">"
+    etype, machine, version = struct.unpack_from(endian + "HHI", header, 16)
     require(version == 1, "unsupported ELF header version")
-    arch = {EM_AARCH64: "aarch64", EM_X86_64: "x86_64", EM_ARM: "arm"}.get(machine, f"machine-{machine}")
-    base = {"architecture": arch, "machine": machine, "elf_class": 64 if ident[4] == 2 else 32,
-            "byte_order": "little" if ident[5] == 1 else "big", "type": etype,
-            "size": size, "execution_supported": False}
-    if ident[4] != 2 or ident[5] != 1:
+    require(machine not in (EM_AARCH64, EM_X86_64) or width == 64, "machine/class mismatch")
+    require(machine not in (EM_ARM, EM_386) or width == 32, "machine/class mismatch")
+    arch = {EM_AARCH64: "aarch64", EM_X86_64: "x86_64", EM_ARM: "arm", EM_386: "x86"}.get(machine, f"machine-{machine}")
+    return {"architecture": arch, "machine": machine, "elf_class": width,
+            "byte_order": "little" if endian == "<" else "big", "type": etype}
+
+
+def inspect_stream(stream, size):
+    identity = elf_identity(exact_read(stream, 0, min(size, 64), size))
+    machine, etype = identity["machine"], identity["type"]
+    base = {**identity, "size": size, "execution_supported": False}
+    if identity["elf_class"] != 64 or identity["byte_order"] != "little":
         return {**base, "status": "unsupported_format", "blockers": ["only little-endian ELF64 program headers are planned"]}
     if machine != EM_AARCH64:
         status = "already_x86_64" if machine == EM_X86_64 else "other_architecture"
@@ -135,55 +195,106 @@ def inspect_stream(stream, size):
             "tls": tls, "blockers": blockers}
 
 
+def inspect_open(stream, meta, *, hash_file=True):
+    require(meta.st_size <= MAX_FILE, "file exceeds inspection size limit")
+    report = inspect_stream(stream, meta.st_size)
+    if hash_file:
+        stream.seek(0)
+        h = hashlib.sha256()
+        left = meta.st_size
+        while left:
+            block = stream.read(min(left, 1024 * 1024))
+            require(block, "short read during hashing")
+            h.update(block)
+            left -= len(block)
+        require(not stream.read(1), "input grew during hashing")
+        report["sha256"] = h.hexdigest()
+    return report
+
+
 def inspect_file(path, *, hash_file=True):
-    # Refuse device files, FIFOs and final-component symlinks on Linux.
-    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
-    with os.fdopen(fd, "rb") as stream:
-        meta = os.fstat(stream.fileno())
-        require(stat.S_ISREG(meta.st_mode), "not a regular file")
-        require(meta.st_size <= MAX_FILE, "file exceeds inspection size limit")
-        report = inspect_stream(stream, meta.st_size)
-        if hash_file:
-            stream.seek(0)
-            h = hashlib.file_digest(stream, "sha256")
-            report["sha256"] = h.hexdigest()
-        after = os.fstat(stream.fileno())
-        require((meta.st_size, meta.st_mtime_ns, meta.st_ctime_ns) ==
-                (after.st_size, after.st_mtime_ns, after.st_ctime_ns), "input changed during inspection")
-        return report
+    with checked_regular(path) as (stream, meta):
+        report = inspect_open(stream, meta, hash_file=hash_file)
+    return report
 
 
 def scan(root, max_files):
     root = Path(root)
     require(root.is_dir() and not root.is_symlink(), "scan requires a real directory")
+    require(type(max_files) is int and 0 < max_files <= MAX_SCAN_FILES,
+            "max-files must be 1..200000")
     rows, errors = [], []
-    seen = 0
-    truncated = False
-    for current, dirs, files in os.walk(root, followlinks=False, onerror=lambda ex: errors.append({"error": type(ex).__name__})):
-        dirs[:] = sorted(d for d in dirs if not (Path(current) / d).is_symlink())
+    seen = directories = 0
+    outcomes, directory_skips = Counter(), Counter()
+    limits, examples = set(), {}
+    error_count = 0
+
+    def note(counter, reason, path):
+        counter[reason] += 1
+        bucket = examples.setdefault(reason, [])
+        if len(bucket) < MAX_SCAN_EXAMPLES:
+            bucket.append(path)
+
+    def error(exc, path):
+        nonlocal error_count
+        error_count += 1
+        if len(errors) < MAX_SCAN_EXAMPLES:
+            errors.append({"path": path, "error": str(exc)})
+
+    for current, dirs, files in os.walk(root, followlinks=False,
+            onerror=lambda ex: error(ex, os.fspath(getattr(ex, "filename", None) or root))):
+        kept = []
+        for name in sorted(dirs):
+            if directories >= MAX_SCAN_DIRS:
+                limits.add("directory_entry_limit")
+                break
+            directories += 1
+            path = Path(current) / name
+            if path.is_symlink():
+                note(directory_skips, "symlink_directory", path.relative_to(root).as_posix())
+            else:
+                kept.append(name)
+        dirs[:] = kept
+        if limits:
+            break
         for name in sorted(files):
             if seen >= max_files:
-                truncated = True
+                limits.add("file_limit")
                 break
             seen += 1
             path = Path(current) / name
+            rel = path.relative_to(root).as_posix()
+            outcome = "file_error"
             try:
                 meta = path.lstat()
                 if not stat.S_ISREG(meta.st_mode):
+                    outcome = "symlink_file" if stat.S_ISLNK(meta.st_mode) else "special_file"
                     continue
-                fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0))
-                with os.fdopen(fd, "rb") as stream:
-                    if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode) or stream.read(4) != ELF_MAGIC:
-                        continue
-                report = inspect_file(path, hash_file=False)
-                rows.append({"path": str(path.relative_to(root)), **report})
+                report = None
+                with checked_regular(path) as (stream, before):
+                    if stream.read(4) != ELF_MAGIC:
+                        outcome = "not_elf"
+                    else:
+                        report = inspect_open(stream, before, hash_file=False)
+                        outcome = "elf_header_inspected"
+                if report is not None:
+                    rows.append({"path": rel, **report})
             except (OSError, ElfError) as exc:
-                errors.append({"path": str(path.relative_to(root)), "error": str(exc)})
-        if truncated:
+                outcome = "file_error"
+                error(exc, rel)
+            finally:
+                note(outcomes, outcome, rel)
+        if limits:
             break
-    return {"files_seen": seen, "truncated": truncated, "complete": not truncated and not errors,
+    truncated = bool(limits)
+    return {"files_seen": seen, "truncated": truncated, "complete": not truncated and not error_count,
             "architecture_counts": dict(Counter(r["architecture"] for r in rows)),
-            "elf_files": rows, "errors": errors, "executed": False}
+            "elf_files": rows, "errors": errors, "error_count": error_count,
+            "coverage": {"file_outcomes": dict(outcomes), "directory_skips": dict(directory_skips),
+                         "directory_entries_seen": directories, "limits_hit": sorted(limits),
+                         "examples_by_reason": examples, "example_limit_per_reason": MAX_SCAN_EXAMPLES,
+                         "unvisited_descendant_counts_known": False},
+            "all_payloads_inspected": False, "executed": False}
 
 
 def movz(rd, value):

@@ -6,13 +6,14 @@ import argparse
 import json
 import os
 import stat
-import struct
 import sys
 import zipfile
 from collections import Counter
 from pathlib import Path, PurePosixPath
 
-from moonstone_lab import ELF_MAGIC, EM_AARCH64, EM_X86_64, EM_ARM, ElfError, require
+# Keep the existing constants importable for callers while sharing decoding.
+from moonstone_lab import (ELF_MAGIC, EM_AARCH64, EM_X86_64, EM_ARM, EM_386,
+                           ElfError, require, elf_identity, checked_regular)
 
 PARTITIONS = ("system_a", "system_b", "vendor_a", "product_a", "system_ext_a",
               "system_dlkm_a", "vendor_dlkm_a")
@@ -22,7 +23,6 @@ MAX_CANDIDATES = 200_000
 MAX_ARCHIVE_ENTRIES = 200_000
 MAX_DIRECTORY_ENTRIES = 200_000
 MAX_EXAMPLES = 100
-EM_386 = 3
 ELF_TYPES = {1: "relocatable", 2: "executable", 3: "shared_or_pie", 4: "core"}
 APK_ABIS = {"arm64-v8a": "aarch64", "armeabi-v7a": "arm", "armeabi": "arm",
             "x86": "x86", "x86_64": "x86_64"}
@@ -34,20 +34,13 @@ ARCHIVE_SUFFIXES = {".apk", ".apex", ".capex"}
 def elf_arch(header):
     if not header.startswith(ELF_MAGIC):
         return None
-    require(len(header) >= 24 and header[4] in (1, 2) and header[5] in (1, 2)
-            and header[6] == 1, "invalid ELF identification")
-    width = 64 if header[4] == 2 else 32
-    endian = "<" if header[5] == 1 else ">"
-    require(len(header) >= (64 if width == 64 else 52), "truncated ELF header")
-    etype, machine, version = struct.unpack_from(endian + "HHI", header, 16)
-    require(version == 1, "invalid ELF version")
-    name = {EM_AARCH64: "aarch64", EM_X86_64: "x86_64", EM_ARM: "arm", EM_386: "x86"}.get(machine, f"machine-{machine}")
-    require(machine not in (EM_AARCH64, EM_X86_64) or width == 64, "machine/class mismatch")
-    require(machine not in (EM_ARM, EM_386) or width == 32, "machine/class mismatch")
-    return {"architecture": name, "elf_class": width,
-            "byte_order": "little" if endian == "<" else "big",
-            "machine": machine, "elf_type": ELF_TYPES.get(etype, "other"), "disposition": ("translation_candidate" if name == "aarch64" and endian == "<"
-                         else "already_x86_64" if name == "x86_64" and endian == "<" else "other_or_unsupported")}
+    identity = elf_identity(header)
+    name, endian = identity["architecture"], identity["byte_order"]
+    etype = identity.pop("type")
+    return {**identity, "elf_type": ELF_TYPES.get(etype, "other"),
+            "disposition": ("translation_candidate" if name == "aarch64" and endian == "little"
+                            else "already_x86_64" if name == "x86_64" and endian == "little"
+                            else "other_or_unsupported")}
 
 
 def target_groups(rows):
@@ -71,7 +64,7 @@ def target_groups(rows):
 def scan_partition(root, max_files=20000, *, source_classifier=None, source_inspector=None, binary_inspector=None, skip_dirs=()):
     root = Path(root)
     require(root.is_dir() and not root.is_symlink(), "partition root must be a real directory")
-    require(0 < max_files <= 200000, "max-files must be 1..200000")
+    require(type(max_files) is int and 0 < max_files <= 200000, "max-files must be 1..200000")
     rows, errors, opaque, sources = [], [], [], []
     seen = archives = members_seen = archive_entries = directory_entries = 0
     file_outcomes, directory_skips, archive_outcomes = Counter(), Counter(), Counter()
@@ -125,10 +118,7 @@ def scan_partition(root, max_files=20000, *, source_classifier=None, source_insp
                 if not stat.S_ISREG(mode):
                     outcome = "symlink_file" if stat.S_ISLNK(mode) else "special_file"
                     continue
-                fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-                with os.fdopen(fd, "rb") as f:
-                    before = os.fstat(f.fileno())
-                    require(stat.S_ISREG(before.st_mode), "not a regular file")
+                with checked_regular(p) as (f, before):
                     header = f.read(64)
                     arch = elf_arch(header)
                     file_rows, file_opaque = [], []
@@ -203,13 +193,11 @@ def scan_partition(root, max_files=20000, *, source_classifier=None, source_insp
                             file_opaque.append({"path": rel, "reason": "payload format requires separate offline inspection"})
                         else:
                             outcome = "unclassified_regular_file"
-                    after = os.fstat(f.fileno())
-                    require((before.st_size, before.st_mtime_ns, before.st_ctime_ns) ==
-                            (after.st_size, after.st_mtime_ns, after.st_ctime_ns), "input changed during inventory")
-                    rows.extend(file_rows)
-                    record_opaque(file_opaque)
-                    if source is not None:
-                        sources.append(source)
+                # Commit inventory rows only after descriptor/path verification.
+                rows.extend(file_rows)
+                record_opaque(file_opaque)
+                if source is not None:
+                    sources.append(source)
             except (OSError, ValueError, RuntimeError, zipfile.BadZipFile, NotImplementedError) as exc:
                 outcome = "file_error"
                 errors.append({"path": rel, "error": str(exc)})
