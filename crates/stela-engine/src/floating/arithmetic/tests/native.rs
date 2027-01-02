@@ -340,14 +340,21 @@ fn check_path(
     }
     let saved = mxcsr();
     set_mxcsr(caller);
+    let effective_csr = mxcsr();
     // SAFETY: the owned block contains only non-memory instructions, compiled
     // for this host. State satisfies its ordinary one-pointer block ABI.
     let exit = unsafe { mapping.call_block(&mut state) };
     let actual_csr = mxcsr();
     set_mxcsr(saved);
+    assert_eq!(mxcsr(), saved, "MXCSR test restore");
+    crate::floating::mxcsr_test::check_requested(caller, effective_csr);
     // The sticky path leaves host status flags, which nothing reads.
     let status = if sticky { 0x3f } else { 0 };
-    assert_eq!(actual_csr & !status, caller, "MXCSR {operand:?}");
+    assert_eq!(
+        actual_csr & !status,
+        effective_csr & !status,
+        "MXCSR {operand:?}"
+    );
     let exit = exit.unwrap();
     assert_eq!(
         exit.next_pc,

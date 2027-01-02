@@ -9,8 +9,6 @@ from __future__ import annotations
 import argparse
 import io
 import json
-import os
-import stat
 import struct
 import sys
 from dataclasses import dataclass
@@ -18,7 +16,7 @@ from pathlib import Path
 
 from moonstone_lab import (
     ELF64, PH64, PT_LOAD, PT_DYNAMIC, PT_TLS, PT_INTERP, PF_X, PF_W,
-    MAX_VA, ElfError, inspect_stream, require, sha,
+    MAX_VA, ElfError, inspect_stream, require, sha, read_bounded,
 )
 
 PAGE = 4096
@@ -239,16 +237,7 @@ def load_image(source, bias=0):
 
 
 def read_regular(path):
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as stream:
-        before = os.fstat(stream.fileno())
-        require(stat.S_ISREG(before.st_mode) and before.st_size <= MAX_INPUT, "not a bounded regular ELF")
-        source = stream.read(MAX_INPUT + 1)
-        after = os.fstat(stream.fileno())
-        require(len(source) == before.st_size and
-                (before.st_size, before.st_mtime_ns, before.st_ctime_ns) ==
-                (after.st_size, after.st_mtime_ns, after.st_ctime_ns), "input changed during load")
-        return source
+    return read_bounded(path, MAX_INPUT)
 
 
 def main():
