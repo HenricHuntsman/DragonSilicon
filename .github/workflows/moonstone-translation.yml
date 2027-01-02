@@ -56,10 +56,6 @@ jobs:
             --out "$RUNNER_TEMP/moonstone-portir-native" \
             --cross-out "$RUNNER_TEMP/moonstone-portir-cross"
 
-      - name: Real ELF shared-object linkage
-        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
-        run: |
-          python3 research/moonstone-arm64/moonstone_dynlink_qualify.py --out "$RUNNER_TEMP/moonstone-real-elf"
       - name: Raw ARM64 binary lift and QEMU differential
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         run: |
@@ -127,8 +123,6 @@ jobs:
             ${{ runner.temp }}/moonstone-source-cross/qualification.json
             ${{ runner.temp }}/moonstone-portir-native/qualification.json
             ${{ runner.temp }}/moonstone-portir-cross/qualification.json
-            ${{ runner.temp }}/moonstone-real-elf/qualification.json
-            ${{ runner.temp }}/moonstone-real-elf/*.so
             ${{ runner.temp }}/moonstone-raw-lift/qualification.json
             ${{ runner.temp }}/moonstone-raw-lift/*.elf
           retention-days: 7
@@ -137,3 +131,40 @@ jobs:
       - name: Engine, compiler, loader and CLI regression tests
         if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
         run: cargo test --locked --no-fail-fast -p stela-dev -p stela-compiler -p stela-engine -p stela-loader
+
+  real-elf:
+    name: Real compiler-built x86-64 ELF linker qualification
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Build and inspect trusted ELF shared objects
+        run: |
+          set -euo pipefail
+          cc --version
+          ld --version
+          python3 research/moonstone-arm64/moonstone_dynlink_qualify.py --out "$RUNNER_TEMP/moonstone-real-elf" 2>&1 | tee "$RUNNER_TEMP/moonstone-real-elf.log"
+      - name: Inspect generated ELF metadata even on failure
+        if: always()
+        run: |
+          for lib in "$RUNNER_TEMP/moonstone-real-elf/"*.so; do
+            if test -f "$lib"; then
+              readelf -h -l -d -r -s "$lib"
+            fi
+          done
+      - name: Upload actual ELF qualification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: moonstone-real-elf-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/moonstone-real-elf.log
+            ${{ runner.temp }}/moonstone-real-elf/qualification.json
+            ${{ runner.temp }}/moonstone-real-elf/*.so
+          if-no-files-found: warn
+          retention-days: 7
