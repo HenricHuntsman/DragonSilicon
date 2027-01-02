@@ -300,7 +300,7 @@ impl Host for FakeHost {
     fn memory_low(&self) -> bool {
         self.memory_low
     }
-    #[cfg(host_memory)]
+    #[cfg(all(host_memory, target_arch = "x86_64"))]
     fn context_entry(&mut self, code: NativeCode) -> Option<usize> {
         // Context leaves run: they touch only the state, the context and
         // the memory service.
@@ -7878,6 +7878,7 @@ fn implementation_defined_values_complete_natively_after_the_engine_does() {
 /// SEVL and a WFE that finds an event set complete natively on the event
 /// register in any state and across derived state changes; a WFE that finds
 /// it clear exits for the engine to wait.
+#[cfg(target_arch = "x86_64")]
 #[test]
 fn event_instructions_complete_natively_on_the_event_register() {
     const ADD: u32 = 0x9100_0400; // add x0, x0, #1
@@ -7932,6 +7933,7 @@ fn event_instructions_complete_natively_on_the_event_register() {
 /// CLREX completes natively on the frame's monitor while the engine holds
 /// none of its own, in any state; with an engine monitor it exits for the
 /// engine to clear it.
+#[cfg(target_arch = "x86_64")]
 #[test]
 fn clrex_completes_natively_while_the_monitor_lives_in_the_frame() {
     use crate::machine::cpu::{RESERVATION_GRANULE, Reservation};
@@ -9916,11 +9918,15 @@ fn upper_occupancy_lists_the_mapped_level_one_ranges_and_outermost_blocks() {
 
 mod arena;
 mod context_id;
+#[cfg(target_arch = "x86_64")]
 mod cycles_native;
 mod exits;
+#[cfg(target_arch = "x86_64")]
 mod fast_ipi_native;
 mod floating_point_traps;
+#[cfg(target_arch = "x86_64")]
 mod instructions_native;
+#[cfg(target_arch = "x86_64")]
 mod native_exceptions;
 mod one_sided;
 mod permission_kept;
@@ -9934,6 +9940,7 @@ mod stage2_syndrome;
 mod table_base;
 mod tagged;
 mod thread_switch;
+#[cfg(target_arch = "x86_64")]
 mod timer_native;
 
 #[test]

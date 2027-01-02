@@ -523,3 +523,10 @@ the rest remain review candidates rather than blanket skips or runtime
 fallbacks. See [legacy migration report](LEGACY-MIGRATION-2027.md) and
 [per-file Rust reconciliation](legacy-rust-reconciliation-2027.csv). Preserve
 Alpha008's proven synthetic gates and verify this candidate independently.
+
+### Alpha010
+
+[Host qualification and legacy reconciliation](ALPHA010-HOST-RECONCILIATION.md)
+records all 45 remaining legacy paths and new actual-host qualification lanes.
+Use the exact source register with the read-only Git-index audit before testing.
+Retaining newer source is distinct from rewriting and qualifying a legacy path.

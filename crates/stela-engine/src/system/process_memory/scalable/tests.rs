@@ -567,6 +567,26 @@ mod fixture {
         value
     }
 
+    #[test]
+    fn alpha010_wide_recipe_compiles_without_a_native_mapping() {
+        use stela_compiler::{
+            GuestAddress, Options,
+            block::{BlockProfile, Features},
+        };
+        let source: Vec<u8> = [MOV_X3_SEVEN, LD1Q_ZA_P0_X5, RET_X30]
+            .into_iter()
+            .flat_map(u32::to_le_bytes)
+            .collect();
+        let options = Options::new(
+            BlockProfile::new(Features::LEAF | Features::CONTEXT),
+            wide_target(),
+        )
+        .with_scalable(profile(VL, 1, ScalableMode::new(true, true)));
+        let compiled = stela_compiler::compile(&source, GuestAddress(PC), &options).unwrap();
+        assert!(!compiled.native.x86_64_code.is_empty());
+        // This is compiler evidence only: no mapping or guest execution.
+    }
+
     pub(super) fn wide_target() -> TargetCpu {
         TargetCpu::AtomicLoad16.with_cx16()
     }

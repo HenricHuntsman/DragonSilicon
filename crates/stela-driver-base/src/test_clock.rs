@@ -36,8 +36,7 @@ pub fn virtualize() -> Guard {
     STATE.with(|state| {
         let mut current = state.get();
         if current.guards == 0 {
-            // SAFETY: RDTSC has no memory effects; x86-64 always has it.
-            current.now = current.now.max(unsafe { core::arch::x86_64::_rdtsc() });
+            current.now = current.now.max(raw_counter());
         }
         current.guards += 1;
         state.set(current);
@@ -82,4 +81,47 @@ pub fn read() -> Option<u64> {
         state.set(current);
         Some(current.now)
     })
+}
+
+/// Raw observation for hosted test fixtures. This never supplies a production
+/// non-x86 clock: the platform must install and calibrate its own counter.
+#[cfg(target_arch = "x86_64")]
+pub fn raw_counter() -> u64 {
+    // SAFETY: RDTSC is unprivileged and has no memory effects.
+    unsafe { core::arch::x86_64::_rdtsc() }
+}
+
+/// Hosted test-only monotonic nanoseconds. The origin is process-local.
+#[cfg(not(target_arch = "x86_64"))]
+pub fn raw_counter() -> u64 {
+    use std::{sync::OnceLock, time::Instant};
+    static ORIGIN: OnceLock<Instant> = OnceLock::new();
+    let nanos = ORIGIN.get_or_init(Instant::now).elapsed().as_nanos();
+    u64::try_from(nanos).unwrap_or(u64::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn virtual_fixture_counter_advances_and_nested_guards_keep_time() {
+        let guard = virtualize();
+        let first = read().unwrap();
+        let inner = virtualize();
+        let second = read().unwrap();
+        assert_eq!(second.wrapping_sub(first), STEP);
+        drop(inner);
+        assert_eq!(read().unwrap().wrapping_sub(second), STEP);
+        drop(guard);
+        assert!(read().is_none());
+    }
+
+    #[cfg(not(target_arch = "x86_64"))]
+    #[test]
+    fn hosted_non_x86_raw_counter_is_monotonic_and_advances() {
+        let before = raw_counter();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        assert!(raw_counter() > before);
+    }
 }

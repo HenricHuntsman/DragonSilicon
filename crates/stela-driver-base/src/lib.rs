@@ -203,8 +203,10 @@ impl Clock {
         #[cfg(target_arch = "x86_64")]
         // SAFETY: RDTSC has no memory effects; x86-64 always has it.
         return unsafe { core::arch::x86_64::_rdtsc() };
-        #[cfg(not(target_arch = "x86_64"))]
-        unreachable!("the time-stamp counter read outside x86-64")
+        #[cfg(all(not(target_arch = "x86_64"), any(test, feature = "test-support")))]
+        return test_clock::raw_counter();
+        #[cfg(all(not(target_arch = "x86_64"), not(any(test, feature = "test-support"))))]
+        unreachable!("the platform must supply a calibrated counter outside x86-64")
     }
 
     fn duration_ticks(&self, microseconds: u64) -> Result<u64, ClockError> {
@@ -420,9 +422,7 @@ mod tests {
     /// The raw counter moved by this thread's offset; the raw counter
     /// itself on every other test thread.
     fn corrected() -> u64 {
-        // SAFETY: RDTSC has no memory effects; x86-64 always has it.
-        let raw = unsafe { core::arch::x86_64::_rdtsc() };
-        raw.wrapping_add(OFFSET.with(core::cell::Cell::get))
+        test_clock::raw_counter().wrapping_add(OFFSET.with(core::cell::Cell::get))
     }
 
     #[test]
@@ -431,15 +431,13 @@ mod tests {
         const OFFSET_TICKS: u64 = 1 << 50;
         on_counter(corrected);
         OFFSET.with(|offset| offset.set(OFFSET_TICKS));
-        // SAFETY: as in `corrected`.
-        let before = unsafe { core::arch::x86_64::_rdtsc() };
+        let before = test_clock::raw_counter();
         let ticks = Clock::ticks();
         let clock = Clock {
             ticks_per_microsecond: 1,
         };
         let micros = clock.try_now_us().unwrap();
-        // SAFETY: as in `corrected`.
-        let after = unsafe { core::arch::x86_64::_rdtsc() };
+        let after = test_clock::raw_counter();
         OFFSET.with(|offset| offset.set(0));
         let range = before.wrapping_add(OFFSET_TICKS)..=after.wrapping_add(OFFSET_TICKS);
         assert!(range.contains(&ticks), "{ticks:#x} outside {range:x?}");
