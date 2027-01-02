@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Lift bounded, acyclic AArch64 register-only leaf bytes into portable C.
+"""Lift bounded, acyclic AArch64 integer leaf bytes into portable C.
 
-No ELF extraction, memory, flags, syscalls, stack, indirect calls, or full ABI.
+Fixed aligned stack frames only; no pointers, flags, syscalls, calls or full ABI.
 Qualification executes only the built-in synthetic fixtures.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from pathlib import Path
 
 from moonstone_lab import ElfError, make_elf, require, run_command, sha, words, movz
 from moonstone_loader import read_regular
-from moonstone_portir import MAX_OPS, emit_c, evaluate, harness, prog, validate
+from moonstone_portir import MAX_OPS, MAX_SLOTS, emit_c, evaluate, harness, prog, validate
 
 RET = 0xd65f03c0
 MASK = (1 << 64) - 1
@@ -29,7 +29,19 @@ def lift(raw, argc):
     require(isinstance(raw, bytes) and 0 < len(raw) <= MAX_OPS*4 and len(raw)%4==0,
             "invalid AArch64 instruction byte extent")
     code=[]; starts=[]; fixups=[]
-    count=len(raw)//4
+    machine_words=[w for (w,) in struct.iter_unpack("<I",raw)]
+    count=len(machine_words)
+    frame=0
+    if machine_words[0]&0xffc003ff==0xd10003ff:
+        frame=(machine_words[0]>>10)&0xfff
+        require(0<frame<=MAX_SLOTS*8 and frame%16==0,"invalid aligned stack frame")
+    epilogue=0x910003ff|(frame<<10)
+    if frame:
+        for i,w in enumerate(machine_words):
+            if w==RET:
+                require(i>1 and machine_words[i-1]==epilogue,"RET without matching stack restoration")
+            if w==epilogue:
+                require(i+1<count and machine_words[i+1]==RET,"stack restoration must immediately precede RET")
     def reg(n):
         require(0<=n<=6, "only x0-x6 supported (no SP, XZR or reserved scratch)")
         return n
@@ -37,9 +49,12 @@ def lift(raw, argc):
         if value&(1<<(bits-1)):value-=1<<bits
         dest=i+value
         require(i<dest<count,"branch target must be a forward in-range instruction")
+        require(not frame or machine_words[dest]!=RET,"branch bypasses stack restoration")
         return dest
     for i,(word,) in enumerate(struct.iter_unpack("<I",raw)):
         starts.append(len(code))
+        if frame and (i==0 or word==epilogue):
+            code.append(["nop"]);continue
         if word==RET:
             code.append(["ret",0]);continue
         if word&0xfc000000==0x14000000:
@@ -49,6 +64,12 @@ def lift(raw, argc):
             dest=target(i,(word>>5)&0x7ffff,19)
             fixups.append((len(code),dest))
             code.append(["nez" if word&(1<<24) else "eqz",reg(word&31),dest]);continue
+        if word&0xffc003e0 in (0xf90003e0,0xf94003e0):
+            offset=(word>>10)&0xfff
+            require(frame and offset<frame//8,"stack memory outside allocated frame")
+            r=reg(word&31)
+            code.append(["load",r,offset] if word&0x00400000 else ["store",offset,r])
+            continue
         dst=reg(word&31)
         wn=word&0xff800000
         rn=(word>>5)&31
@@ -82,12 +103,19 @@ def convert(raw,argc,out):
     (out/"program.json").write_text(json.dumps(program,indent=2)+"\n")
     receipt={"input_sha256":sha(raw),"generated_sha256":sha(generated.encode()),
              "input_format":"raw_aarch64_le","input_bytes":len(raw),"args":argc,
-             "status":"generated_unqualified","native_executed":False}
+             "status":"generated_unqualified","native_executed":False,
+             "guest_abi":"AAPCS64 integer leaf (x0-x3 inputs, x0 result)",
+             "target_abi":"native C integer function",
+             "memory_model":"bounded initialized 64-bit stack slots; no host pointers"}
     (out/"conversion.json").write_text(json.dumps(receipt,indent=2)+"\n")
     return program,receipt
 
 
 FIXTURES=(
+    ("stack_roundtrip",words([0xd10043ff,0xf90003e0,0xf94003e0,0x910043ff,RET]),[42],42),
+    ("stack_second_slot",words([0xd10043ff,0xf90007e1,0xf94007e2,0x8b020000,0x910043ff,RET]),[7,9],16),
+    ("stack_join",words([0xd10043ff,0xf90003e0,0xb4000040,0xf90003e1,0xf94003e0,0x910043ff,RET]),[0,9],0),
+    ("stack_join_nonzero",words([0xd10043ff,0xf90003e0,0xb4000040,0xf90003e1,0xf94003e0,0x910043ff,RET]),[7,9],9),
     ("constant",words([movz(0,42),RET]),[],42),
     ("wide_constant",words([0xd2e24680,RET]),[],0x1234000000000000),
     ("add",words([0x8b010000,RET]),[7,9],16),

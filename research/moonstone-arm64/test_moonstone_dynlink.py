@@ -23,7 +23,7 @@ def aps(*values):
 
 
 def fixture(name="libconsumer.so",machine=EM_AARCH64,needed=(),symbols=(),rela=(),
-            plt=(),relr=(),packed=None,relro=False,initial=(),extra=(),property_note=None,hash_style="sysv",gnu_override=None,with_sections=False):
+            plt=(),relr=(),packed=None,relro=False,initial=(),extra=(),property_note=None,hash_style="sysv",gnu_override=None,with_sections=False,versions=None,defs=(),needs=()):
     # Each symbol: name, info, visibility, section, value, size.
     data=bytearray(0x4000); strings=bytearray(b"\0")
     def string(s):
@@ -31,6 +31,25 @@ def fixture(name="libconsumer.so",machine=EM_AARCH64,needed=(),symbols=(),rela=(
     tags=[(m.DT_NEEDED,string(n)) for n in needed]+[(m.DT_SONAME,string(name))]
     symdata=bytes(m.SYMBOL.size)+b"".join(m.SYMBOL.pack(string(s),*fields) for s,*fields in symbols)
     count=1+len(symbols)
+    if versions is not None:
+        assert len(versions)==count
+        struct.pack_into("<"+"H"*count,data,0x980,*versions)
+        tags.append((m.DT_VERSYM,0x980))
+    if defs:
+        tags.extend([(m.DT_VERDEF,0xf00),(m.DT_VERDEFNUM,len(defs))])
+        cursor=0xf00
+        for i,(index,vname,flags) in enumerate(defs):
+            struct.pack_into("<HHHHIII",data,cursor,1,flags,index,1,m.elf_hash(vname),20,
+                             28 if i+1<len(defs) else 0)
+            struct.pack_into("<II",data,cursor+20,string(vname),0)
+            cursor+=28
+    if needs:
+        tags.extend([(m.DT_VERNEED,0xf80),(m.DT_VERNEEDNUM,len(needs))])
+        cursor=0xf80
+        for i,(filename,index,vname) in enumerate(needs):
+            struct.pack_into("<HHIII",data,cursor,1,1,string(filename),16,32 if i+1<len(needs) else 0)
+            struct.pack_into("<IHHII",data,cursor+16,m.elf_hash(vname),0,index,string(vname),0)
+            cursor+=32
     data[0x600:0x600+len(strings)]=strings
     data[0x700:0x700+len(symdata)]=symdata
     h=struct.pack("<"+"I"*(3+count),1,count,int(count>1),*([0]*count))
@@ -161,7 +180,7 @@ class LinkTest(unittest.TestCase):
             self.link(spec())
     def test_unknown_tag(self):
         with self.assertRaisesRegex(ElfError,"unsupported dynamic tag"):
-            self.link(spec(extra=((0x6ffffffe,0),)))
+            self.link(spec(extra=((12,0),)))
     def test_unsupported_x86_addend(self):
         s={"libconsumer.so":(fixture(machine=EM_X86_64,symbols=[("w",0x21,0,0,0,0)],
             rela=[(0x2000,(1<<32)|6,1)]),BASE)}
@@ -233,3 +252,51 @@ class LinkTest(unittest.TestCase):
         objs["libconsumer.so"].image.write_u64(BASE+0x3000,42)
         m.PH64.pack_into(b,ELF64.size+3*m.PH64.size,m.PT_RELRO,4,0x2020,0x2020,0,0xfd0,0xfd0,1)
         with self.assertRaisesRegex(ElfError,"page-aligned end"):self.link({"libconsumer.so":(bytes(b),BASE)})
+
+class VersionTest(unittest.TestCase):
+    def pair(self, wanted="V1", versioned=True, hidden=True, file="libprovider.so"):
+        provider=fixture("libprovider.so",
+            symbols=[("answer",0x11,0,1,0x3020,8),("answer",0x11,0,1,0x3028,8)],
+            versions=(0,0x8002 if hidden else 2,3),defs=((2,"V1",0),(3,"V2",0)),
+            hash_style="gnu")
+        kwargs=dict(versions=(0,2),needs=((file,2,wanted),)) if versioned else {}
+        consumer=fixture(needed=["libprovider.so"],symbols=[("answer",0x11,0,0,0,0)],
+                         rela=[(0x2000,(1<<32)|257,0)],**kwargs)
+        return {"libconsumer.so":(consumer,BASE),"libprovider.so":(provider,PROVIDER)}
+
+    def test_exact_hidden_and_default(self):
+        for wanted,versioned,expected in (("V1",True,0x3020),("V2",True,0x3028),("V1",False,0x3028)):
+            _,r=m.link(self.pair(wanted,versioned),"libconsumer.so")
+            self.assertEqual(r["relocations"][0]["value"],PROVIDER+expected)
+            self.assertEqual(r["relocations"][0]["version"],wanted if versioned else None)
+
+    def test_wrong_version_or_file(self):
+        for fixture_set in (self.pair("missing"),self.pair(file="other.so")):
+            with self.assertRaises(ElfError):
+                m.link(fixture_set,"libconsumer.so")
+
+    def test_ambiguous_default(self):
+        with self.assertRaisesRegex(ElfError,"ambiguous"):
+            m.link(self.pair(versioned=False,hidden=False),"libconsumer.so")
+
+    def test_malformed_metadata_no_writes(self):
+        for obj,off,fmt,value in (
+            ("libconsumer.so",0xf80,"<H",2), # need revision
+            ("libconsumer.so",0xf90,"<I",0), # need hash
+            ("libconsumer.so",0x982,"<H",4), # unknown version index
+            ("libconsumer.so",0xf8c,"<I",4), # nonterminal final link
+            ("libprovider.so",0xf10,"<I",4), # overlapping definition
+            ("libprovider.so",0xf08,"<I",0), # definition hash
+            ("libprovider.so",0x982,"<H",0), # local index for global
+        ):
+            specs=self.pair()
+            source,bias=specs[obj];data=bytearray(source)
+            struct.pack_into(fmt,data,off,value);specs[obj]=(bytes(data),bias)
+            with self.subTest(obj=obj,offset=hex(off)),patch.object(m.GuestImage,"write_u64") as write,self.assertRaises(ElfError):
+                m.link(specs,"libconsumer.so")
+            write.assert_not_called()
+
+    def test_incomplete_version_tags(self):
+        for tags in (((m.DT_VERDEF,0xf00),),((m.DT_VERNEEDNUM,1),),((m.DT_VERDEF,0xf00),(m.DT_VERDEFNUM,1))):
+            with self.subTest(tags=tags),self.assertRaises(ElfError):
+                m.parse_object("libconsumer.so",fixture(extra=tags),BASE)

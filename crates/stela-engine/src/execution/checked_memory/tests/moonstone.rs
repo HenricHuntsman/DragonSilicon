@@ -214,3 +214,67 @@ fn moonstone_checked_memory_native_fault_stops_before_service() {
     assert_eq!(registers, before);
     assert_eq!(worker.read(), BYTE);
 }
+
+#[test]
+fn moonstone_checked_memory_stack_abi_roundtrip() {
+    // Same two fixed leaf bodies as moonstone_binary_ir.FIXTURES, with
+    // the final RET replaced by a branch to an explicit engine boundary.
+    for (body, args, expected, offset, stored) in [
+        (
+            &[0xd100_43ff, 0xf900_03e0, 0xf940_03e0, 0x9100_43ff, B_NEXT][..],
+            [42, 0],
+            42,
+            0,
+            42,
+        ),
+        (
+            &[
+                0xd100_43ff,
+                0xf900_07e1,
+                0xf940_07e2,
+                0x8b02_0000,
+                0x9100_43ff,
+                B_NEXT,
+            ][..],
+            [7, 9],
+            16,
+            8,
+            9,
+        ),
+    ] {
+        let domain = domain();
+        let mut worker = Worker::new(&domain);
+        let native = compile_at(PC, body);
+        let mut thread = ThreadState {
+            pc: PC,
+            registers: GuestState::default(),
+        };
+        thread.registers.x[..2].copy_from_slice(&args);
+        thread.registers.sp = DATA + 16;
+        let before = thread.registers.clone();
+        run_at(&mut worker, &native, &mut thread);
+        assert_eq!(thread.pc.0, PC.0 + body.len() as u64 * 4);
+        assert_eq!(thread.registers.x[0], expected);
+        assert_eq!(thread.registers.sp, before.sp);
+        assert_eq!(thread.registers.nzcv, before.nzcv);
+        assert_eq!(thread.registers.x[19..], before.x[19..]);
+        assert_eq!(
+            worker
+                .memory
+                .read_scalar(DATA + offset, 8, 0, PC.0)
+                .unwrap() as u64,
+            stored
+        );
+        println!(
+            "MOONSTONE_STACK_ABI {}",
+            serde_json::json!({
+                "source_sha256": stela_formats::sha256(&encode(body)),
+                "block": native.identity(),
+                "result": expected,
+                "stack_restored": true,
+                "stored": stored,
+                "stack_offset": offset,
+            })
+        );
+    }
+}

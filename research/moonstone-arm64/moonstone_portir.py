@@ -61,7 +61,9 @@ def validate(program):
             r=reg(r)
             require(r in regs, f"instruction {i}: uninitialized register r{r}")
             return r
-        if op=="const":
+        if op=="nop":
+            count(1)
+        elif op=="const":
             count(3); dst=reg(ins[1]); value=ins[2]
             require(type(value) is int and 0<=value<(1<<bits), "constant out of range")
             regs.add(dst)
@@ -100,7 +102,8 @@ def evaluate(program,args):
     for _ in range(MAX_OPS):
         ins=program["code"][pc]; op=ins[0]; pc+=1
         if op=="ret": return regs[ins[1]]
-        if op=="const": regs[ins[1]]=ins[2]
+        if op=="nop": pass
+        elif op=="const": regs[ins[1]]=ins[2]
         elif op=="mov": regs[ins[1]]=regs[ins[2]]
         elif op=="store": memory[ins[1]]=regs[ins[2]]
         elif op=="load": regs[ins[1]]=memory[ins[2]]
@@ -138,7 +141,8 @@ def emit_c(program):
     for i,ins in enumerate(code):
         if i in targets: lines.append(f"L{i}:")
         op=ins[0]
-        if op=="const": stmt=f"r[{ins[1]}] = UINT{bits}_C({ins[2]});"
+        if op=="nop": stmt=";"
+        elif op=="const": stmt=f"r[{ins[1]}] = UINT{bits}_C({ins[2]});"
         elif op=="mov": stmt=f"r[{ins[1]}] = r[{ins[2]}];"
         elif op=="store": stmt=f"m[{ins[1]}] = r[{ins[2]}];"
         elif op=="load": stmt=f"r[{ins[1]}] = m[{ins[2]}];"

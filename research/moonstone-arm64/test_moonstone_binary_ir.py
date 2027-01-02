@@ -71,3 +71,20 @@ class BinaryLiftTest(unittest.TestCase):
     def test_branch_unreachable_instruction(self):
         with self.assertRaisesRegex(ElfError,"unreachable"):
             m.lift(words([0x14000002,0xd2800000,m.RET]),1)
+
+    def test_bad_stack_frames(self):
+        for raw in (
+            [0xd10023ff,0x910023ff,m.RET],
+            [0xd10043ff,0xf9000be0,0x910043ff,m.RET],
+            [0xd10043ff,0xf94003e0,0x910043ff,m.RET],
+            [0xd10043ff,m.RET],
+            [0xd10043ff,0xb4000040,0x910043ff,m.RET],
+            [0xf90003e0,m.RET],
+            [0xd10043ff,0x910043ff,0xf90003e0,m.RET],
+        ):
+            with self.subTest(raw=raw),self.assertRaises(ElfError):
+                m.lift(words(raw),1)
+
+    def test_stack_join_initialization(self):
+        with self.assertRaisesRegex(ElfError,"uninitialized memory"):
+            m.lift(words([0xd10043ff,0xb4000040,0xf90003e0,0xf94003e0,0x910043ff,m.RET]),1)

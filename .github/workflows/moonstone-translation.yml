@@ -68,6 +68,13 @@ jobs:
             --out "$RUNNER_TEMP/moonstone-arm64-real-elf" --cc clang-21 --nm llvm-nm-21 \
             --target aarch64 --hash-style gnu --relro
 
+      - name: Cross-link real versioned AArch64 ELF objects
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          python3 research/moonstone-arm64/moonstone_dynlink_qualify.py \
+            --out "$RUNNER_TEMP/moonstone-arm64-versioned-elf" --cc clang-21 --nm llvm-nm-21 \
+            --target aarch64 --hash-style gnu --relro --versioned
+
       - name: Build DragonSilicon development engine
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         id: engine
@@ -134,6 +141,8 @@ jobs:
             ${{ runner.temp }}/moonstone-raw-lift/*.elf
             ${{ runner.temp }}/moonstone-arm64-real-elf/qualification.json
             ${{ runner.temp }}/moonstone-arm64-real-elf/*.so
+            ${{ runner.temp }}/moonstone-arm64-versioned-elf/qualification.json
+            ${{ runner.temp }}/moonstone-arm64-versioned-elf/*.so
           retention-days: 7
           if-no-files-found: warn
 
@@ -215,13 +224,16 @@ jobs:
             python3 research/moonstone-arm64/moonstone_dynlink_qualify.py \
               --out "$RUNNER_TEMP/moonstone-real-elf-$style-relro" --hash-style "$style" --relro \
               2>&1 | tee -a "$RUNNER_TEMP/moonstone-real-elf.log"
+            python3 research/moonstone-arm64/moonstone_dynlink_qualify.py \
+              --out "$RUNNER_TEMP/moonstone-real-elf-$style-versioned" --hash-style "$style" --relro --versioned \
+              2>&1 | tee -a "$RUNNER_TEMP/moonstone-real-elf.log"
           done
       - name: Inspect generated ELF metadata even on failure
         if: always()
         run: |
           for lib in "$RUNNER_TEMP"/moonstone-real-elf-*/*.so; do
             if test -f "$lib"; then
-              readelf -h -l -d -r -s "$lib"
+              readelf -h -l -d -r -s -V "$lib"
             fi
           done
       - name: Upload actual ELF qualification evidence
