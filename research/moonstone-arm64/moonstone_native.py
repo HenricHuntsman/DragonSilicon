@@ -107,7 +107,8 @@ def run_case(name, body, expected, traps, engine, qemu, case):
                                      "--block-budget", "100", "--cache-dir", str(case/"cache")], case)
             receipt = {"entry_pc": start_pc, "execution": execution}
             row["native_traps"].append(receipt)
-            require(execution["exit_code"] == 0, "native trap run failed")
+            require(execution["exit_code"] == 0,
+                    "native trap run failed: " + execution["stderr"][-1000:].strip())
             report = json.loads(execution["stdout"])
             native_state = check_trap(report, payload, ENTRY+offset, syscall, incoming, proc.sp)
             proc.pc = report["pc"]

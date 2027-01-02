@@ -34,17 +34,18 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: ELF, source sorting, loader, process and virtual memory unit tests
+      - name: ELF metadata, code workbench, converter, loader and process unit tests
         run: python3 -m unittest discover -s research/moonstone-arm64 -v
 
       - name: Install LLVM 21 and QEMU reference
+        id: tools
         run: |
           set -euo pipefail
           curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc >/dev/null
           release="$(lsb_release -cs)"
           echo "deb https://apt.llvm.org/$release/ llvm-toolchain-$release-21 main" | sudo tee /etc/apt/sources.list.d/llvm-21.list
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends clang-21 llvm-21 qemu-user
+          sudo apt-get install -y -q --no-install-recommends clang-21 llvm-21 lld-21 qemu-user
           echo /usr/lib/llvm-21/bin >> "$GITHUB_PATH"
           qemu-aarch64 --version
 
@@ -63,6 +64,13 @@ jobs:
             --engine target/debug/stela-dev \
             --out "$RUNNER_TEMP/moonstone-qualification"
 
+      - name: Qualified source-to-source arithmetic rebuilds
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          python3 research/moonstone-arm64/moonstone_convert.py qualify \
+            --out "$RUNNER_TEMP/moonstone-source-native" \
+            --cross-out "$RUNNER_TEMP/moonstone-source-cross"
+
       - name: Native SVC trap and resume qualification
         if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
         run: |
@@ -75,7 +83,7 @@ jobs:
         run: cargo test --locked --no-fail-fast -p stela-dev -p stela-compiler -p stela-engine -p stela-loader
 
       - name: Upload synthetic fixture evidence
-        if: ${{ always() && steps.engine.outcome == 'success' }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: moonstone-arm64-qualification-${{ github.sha }}
@@ -88,5 +96,7 @@ jobs:
             ${{ runner.temp }}/moonstone-native-svc/*/fixture.elf
             ${{ runner.temp }}/moonstone-native-svc/*/fixture.arm64
             ${{ runner.temp }}/moonstone-native-svc/*/state-*.json
+            ${{ runner.temp }}/moonstone-source-native/qualification.json
+            ${{ runner.temp }}/moonstone-source-cross/qualification.json
           retention-days: 7
           if-no-files-found: warn

@@ -245,3 +245,74 @@ userspace ABIs and dependencies; native memory isolation; static/dynamic TLS
 and Bionic linker; thread/futex, signals, file and Binder policy; verified
 Android services and boot in an isolated guest. No live device or complete
 Android binary has been qualified by this stage.
+
+## Alpha005 — code scan, rewrite, check and rebuild framework
+
+The read-only workbench adds source content inspection to Alpha004's ELF and
+filename inventory. It identifies likely code areas (kernel/architecture,
+drivers/HAL, platform services, runtime/library, applications, tests, build
+files, device trees). It records Python AST parse errors, literal dependency
+hints, architecture conditional/intrinsic hints and candidate conversion
+routes. It never executes the scanned source, reads arbitrary build scripts
+as commands, or edits the original tree. Content inspection is bounded;
+path and token classifications are heuristic, not compiler analysis. Quoted
+includes and import hints are not a complete preprocessor or dependency graph.
+
+Direct ELF files additionally receive bounded program-header inspection for
+ELF type, interpreter, DT_NEEDED, SONAME, RPATH/RUNPATH, PT_TLS and RELRO
+presence. Same-architecture library candidates are listed by basename/SONAME.
+This is not proof of symbol or ABI compatibility. Archive-native libraries,
+nested APEX images, ET_REL section metadata, ABI versions, symbol resolution,
+relocations and Android linker namespaces remain separate qualification gates.
+
+The first actual source-to-source converter parses a deliberately restricted
+leaf routine into a checked, architecture-independent 32-bit arithmetic IR.
+Input languages: ARM64 (w0–w3), ARM32 A32 (r0–r3), x86-64 (Intel syntax,
+eax/ecx/edx/r8d). Output routes: ARM64, ARM32, x86-64 and portable C.
+Supported operations: mov, add, sub and return, with conservative immediate
+encoding limits and initialized-register checks. No user input arguments,
+flags-dependent control flow, calls, memory accesses, syscalls, directives,
+labels, inline assembly, vector or 64-bit arithmetic are accepted. Generated
+assembly may use a scratch register and is not necessarily re-importable into
+the strict input grammar. Outputs are new files with SHA-256 receipts, never
+in-place edits. Unsupported transformations are refused, not silently guessed.
+
+```bash
+# Scan your own actual source checkout; set the path first.
+python3 research/moonstone-arm64/moonstone_workbench.py \
+  --tree "googlebook=$GOOGLEBOOK_SOURCE" --tree "linux=$LINUX_SOURCE" \
+  > code-rebuild-inventory.json
+
+# Convert an isolated body in the supported subset, without executing it.
+python3 research/moonstone-arm64/moonstone_convert.py convert \
+  --from arm64 --to x86_64 --source /path/to/leaf-body.s \
+  --out "$HOME/work/converted-leaf-new"
+
+# Build/run internally generated synthetic fixtures only.
+python3 research/moonstone-arm64/moonstone_convert.py qualify \
+  --out "$HOME/work/qualification-new"
+```
+
+Review and compile the generated source only in a controlled build context.
+The CLI does not execute user-provided source. The qualification compiled
+six trusted synthetic cases to native x86-64 assembly and C and compared
+their full 32-bit results with known values (12/12 native local builds).
+The hosted workflow adds eight ARM32/ARM64 cross-build/QEMU comparisons
+using clang-21/lld-21; these are pending hosted confirmation. 93 offline
+Python tests passed locally. Alpha004's prior native SVC resume step failed
+in hosted CI; detailed job logs were not yet available at review time.
+Do not interpret diagnostic improvements as a repair of that failure.
+
+### Compatibility oversight register
+
+| Gate | Required evidence | State at Alpha005 review |
+| --- | --- | --- |
+| Original-source/partition scope | Exact owned source snapshots, all seven image hashes, architecture and content reports; nested APK/APEX inventory | Open, actual inputs unavailable here |
+| Build graph and generated files | Compile commands, include flags, Android.bp/Soong/Kbuild dependencies, generated headers, toolchain/SDK locks | Partial dependency hints only |
+| Source conversion semantics | Types, memory, flags, branches, ABI/calling convention, stack, SIMD, atomic/FP behavior and differential execution | Only strict 32-bit arithmetic leaf subset |
+| 64-bit versus 32-bit | ELF class plus per-ISA calling convention, TLS, pointer sizes and syscall ABI | Classification only; ARM32 binary runtime not implemented |
+| Library compatibility | DT_NEEDED and symbol/version checks, relocations, namespaces, loader TLS and initialization order | Direct-file metadata/candidate hints only |
+| Native guest isolation | Enforce memory mappings, permissions and syscall policy for arbitrary translated instructions | Reference Python memory only; native isolation unqualified |
+| Kernel/driver compatibility | Exact kernel release, configs, module vermagic/symbol versions, device-tree/HAL and hardware abstractions | Open; cannot translate kernel modules by ISA alone |
+| Android security/service compatibility | Real guest linker, Binder, SELinux policy, property service, init, graphics and audio | Open |
+| Regression and release | Native and QEMU parity, actual hardware where required, repeatable build receipts, clean rollback, isolated boot | Partial synthetic tests; no Android boot claim |
