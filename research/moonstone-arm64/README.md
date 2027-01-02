@@ -549,3 +549,9 @@ the separate actual Moonstone guest gate and skip classifications.
 
 References: [LSB ELF symbol versioning](https://refspecs.linuxbase.org/LSB_3.0.0/LSB-PDA/LSB-PDA/symversion.html);
 [Arm AAPCS64](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst).
+
+## DragonSilicon Alpha025 cross-engine increment
+
+See [ALPHA025-CROSS-ENGINE.md](ALPHA025-CROSS-ENGINE.md) for the public
+reference audit, exact parent provenance, bounded MOVK/UBFM/variable-shift/
+bit-test/NOP lift extension, local qualification and outstanding acceptance.
