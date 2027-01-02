@@ -70,3 +70,17 @@ uninitialized values at branch joins, backward branches, loops, out-of-range
 targets, 32-bit conditional forms and general calls. Qualification adds both
 taken and not-taken paths, including a join following expanded instructions.
 Memory operands, indirect control flow, flags and full ABI support remain open.
+
+
+### Alpha011 Fix02 — reviewed skipped diagnostics
+
+The audit distinguishes isolated child fixtures from external-oracle and
+manual opt-in entries. The four Linux task/RT-mutex isolation children were
+reviewed in the exact checkout: their established parent runners invoke the
+children individually and verify exactly one named pass. They require the
+hosted kernel fixture feature; do not remove their isolation markers.
+Three previously ignored compiler/engine diagnostics are allowlisted for
+hosted CI with tiny, internally produced ARM64 bytes: region census,
+density dump and chain dump. Each must execute exactly one named Rust test
+and produce the expected diagnostic evidence. No timing benchmark, external
+oracle, raw device, proprietary image or host stress run is substituted.

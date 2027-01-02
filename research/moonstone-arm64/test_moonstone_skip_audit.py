@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from moonstone_skip_audit import scan, compiled_listing
+from moonstone_skip_audit import scan, compiled_listing, category
 
 
 class SkipAuditTest(unittest.TestCase):
@@ -37,3 +37,6 @@ fn unspecified() {}
             root=Path(tmp)
             self.assertEqual(len(scan(root,["missing.rs"])["source_files_skipped"]),1)
             with self.assertRaises(ValueError):scan(root,["../outside.rs"])
+
+    def test_isolation_child_is_separate(self):
+        self.assertEqual(category("isolation: child"),"isolated_child_fixture")

@@ -24,6 +24,8 @@ MAX_TOTAL=256*1024*1024
 
 def category(reason):
     text=reason.lower()
+    if re.search(r"isolation:\s*child",text):
+        return "isolated_child_fixture"
     if re.search(r"oracle|hardware|macos|apple|rosetta|external|physical|device|requires linux|requires root|requires .*tool",text):
         return "external_or_platform_prerequisite"
     if re.search(r"bench|performance|timing|expensive|slow|stress|opt.in|long.running",text):

@@ -152,6 +152,12 @@ jobs:
             --compiled-log "$RUNNER_TEMP/moonstone-ignored-list.log" --list-exit-code "$result" \
             --out "$RUNNER_TEMP/moonstone-compiled-skip-audit.json"
 
+      - name: Run reviewed ignored compiler diagnostics on bounded synthetic bytes
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: |
+          python3 research/moonstone-arm64/moonstone_reviewed_ignored.py --root . \
+            --out "$RUNNER_TEMP/moonstone-reviewed-ignored"
+
       - name: Upload compiled ignore evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -160,6 +166,7 @@ jobs:
           path: |
             ${{ runner.temp }}/moonstone-ignored-list.log
             ${{ runner.temp }}/moonstone-compiled-skip-audit.json
+            ${{ runner.temp }}/moonstone-reviewed-ignored/*
           retention-days: 7
           if-no-files-found: warn
 
