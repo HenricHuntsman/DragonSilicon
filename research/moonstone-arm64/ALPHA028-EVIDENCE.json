@@ -1,0 +1,257 @@
+{
+  "base": "c721a24cbc97ca10c1d11cbd66b593078eb33657",
+  "baseline_python_blobs": 43,
+  "unit_tests": {
+    "passed": 238,
+    "failed": 0,
+    "skipped": 0
+  },
+  "prior_native_rerun": {
+    "host": "x86_64",
+    "host_os": "Linux",
+    "synthetic_only": true,
+    "dragonbridge_sha256": "d4bbe4524c1ae2f33eb45908cae181f406bb53cfa5f2390c0852fc11c647c5f1",
+    "fixtures": 32,
+    "native_passed": 64,
+    "oracle_passed": 32,
+    "passed": 64,
+    "failed": 0
+  },
+  "relocation_qualification": {
+    "source_count": 2,
+    "native_passed": 16,
+    "native_total": 16,
+    "dragonbridge_passed": 8,
+    "dragonbridge_total": 8,
+    "llvm_requested": true,
+    "osxcross_requested": false,
+    "dragonbridge_sha256": "d4bbe4524c1ae2f33eb45908cae181f406bb53cfa5f2390c0852fc11c647c5f1",
+    "rows": [
+      {
+        "source": "synthetic",
+        "source_sha256": "1587ad0293b210e600d144ee676f79b2741b7cf1c6e4a17c80809e092fbeb0e9",
+        "args": [
+          0
+        ],
+        "expected": 7,
+        "opt": "-O0",
+        "native": true,
+        "dragonbridge": true,
+        "oracle_exit": 0,
+        "oracle_stdout_hex": "0700000000000000"
+      },
+      {
+        "source": "synthetic",
+        "source_sha256": "1587ad0293b210e600d144ee676f79b2741b7cf1c6e4a17c80809e092fbeb0e9",
+        "args": [
+          0
+        ],
+        "expected": 7,
+        "opt": "-O2",
+        "native": true,
+        "dragonbridge": true,
+        "oracle_exit": 0,
+        "oracle_stdout_hex": "0700000000000000"
+      },
+      {
+        "source": "synthetic",
+        "source_sha256": "1587ad0293b210e600d144ee676f79b2741b7cf1c6e4a17c80809e092fbeb0e9",
+        "args": [
+          1
+        ],
+        "expected": 1,
+        "opt": "-O0",
+        "native": true,
+        "dragonbridge": true,
+        "oracle_exit": 0,
+        "oracle_stdout_hex": "0100000000000000"
+      },
+      {
+        "source": "synthetic",
+        "source_sha256": "1587ad0293b210e600d144ee676f79b2741b7cf1c6e4a17c80809e092fbeb0e9",
+        "args": [
+          1
+        ],
+        "expected": 1,
+        "opt": "-O2",
+        "native": true,
+        "dragonbridge": true,
+        "oracle_exit": 0,
+        "oracle_stdout_hex": "0100000000000000"
+      },
+      {
+        "source": "synthetic",
+        "source_sha256": "1587ad0293b210e600d144ee676f79b2741b7cf1c6e4a17c80809e092fbeb0e9",
+        "args": [
+          9
+        ],
+        "expected": 9,
+        "opt": "-O0",
+        "native": true,
+        "dragonbridge": true,
+        "oracle_exit": 0,
+        "oracle_stdout_hex": "0900000000000000"
+      },
+      {
+        "source": "synthetic",
+        "source_sha256": "1587ad0293b210e600d144ee676f79b2741b7cf1c6e4a17c80809e092fbeb0e9",
+        "args": [
+          9
+        ],
+        "expected": 9,
+        "opt": "-O2",
+        "native": true,
+        "dragonbridge": true,
+        "oracle_exit": 0,
+        "oracle_stdout_hex": "0900000000000000"
+      },
+      {
+        "source": "synthetic",
+        "source_sha256": "1587ad0293b210e600d144ee676f79b2741b7cf1c6e4a17c80809e092fbeb0e9",
+        "args": [
+          65535
+        ],
+        "expected": 65535,
+        "opt": "-O0",
+        "native": true,
+        "dragonbridge": true,
+        "oracle_exit": 0,
+        "oracle_stdout_hex": "ffff000000000000"
+      },
+      {
+        "source": "synthetic",
+        "source_sha256": "1587ad0293b210e600d144ee676f79b2741b7cf1c6e4a17c80809e092fbeb0e9",
+        "args": [
+          65535
+        ],
+        "expected": 65535,
+        "opt": "-O2",
+        "native": true,
+        "dragonbridge": true,
+        "oracle_exit": 0,
+        "oracle_stdout_hex": "ffff000000000000"
+      },
+      {
+        "source": "llvm",
+        "source_sha256": "ebaf037451edf0c59e73cadafa15b142a1b68df2b29210d38430a76cdee4c825",
+        "args": [
+          0
+        ],
+        "expected": 7,
+        "opt": "-O0",
+        "native": true,
+        "dragonbridge": true,
+        "oracle_exit": 0,
+        "oracle_stdout_hex": "0700000000000000"
+      },
+      {
+        "source": "llvm",
+        "source_sha256": "ebaf037451edf0c59e73cadafa15b142a1b68df2b29210d38430a76cdee4c825",
+        "args": [
+          0
+        ],
+        "expected": 7,
+        "opt": "-O2",
+        "native": true,
+        "dragonbridge": true,
+        "oracle_exit": 0,
+        "oracle_stdout_hex": "0700000000000000"
+      },
+      {
+        "source": "llvm",
+        "source_sha256": "ebaf037451edf0c59e73cadafa15b142a1b68df2b29210d38430a76cdee4c825",
+        "args": [
+          1
+        ],
+        "expected": 1,
+        "opt": "-O0",
+        "native": true,
+        "dragonbridge": true,
+        "oracle_exit": 0,
+        "oracle_stdout_hex": "0100000000000000"
+      },
+      {
+        "source": "llvm",
+        "source_sha256": "ebaf037451edf0c59e73cadafa15b142a1b68df2b29210d38430a76cdee4c825",
+        "args": [
+          1
+        ],
+        "expected": 1,
+        "opt": "-O2",
+        "native": true,
+        "dragonbridge": true,
+        "oracle_exit": 0,
+        "oracle_stdout_hex": "0100000000000000"
+      },
+      {
+        "source": "llvm",
+        "source_sha256": "ebaf037451edf0c59e73cadafa15b142a1b68df2b29210d38430a76cdee4c825",
+        "args": [
+          9
+        ],
+        "expected": 9,
+        "opt": "-O0",
+        "native": true,
+        "dragonbridge": true,
+        "oracle_exit": 0,
+        "oracle_stdout_hex": "0900000000000000"
+      },
+      {
+        "source": "llvm",
+        "source_sha256": "ebaf037451edf0c59e73cadafa15b142a1b68df2b29210d38430a76cdee4c825",
+        "args": [
+          9
+        ],
+        "expected": 9,
+        "opt": "-O2",
+        "native": true,
+        "dragonbridge": true,
+        "oracle_exit": 0,
+        "oracle_stdout_hex": "0900000000000000"
+      },
+      {
+        "source": "llvm",
+        "source_sha256": "ebaf037451edf0c59e73cadafa15b142a1b68df2b29210d38430a76cdee4c825",
+        "args": [
+          65535
+        ],
+        "expected": 65535,
+        "opt": "-O0",
+        "native": true,
+        "dragonbridge": true,
+        "oracle_exit": 0,
+        "oracle_stdout_hex": "ffff000000000000"
+      },
+      {
+        "source": "llvm",
+        "source_sha256": "ebaf037451edf0c59e73cadafa15b142a1b68df2b29210d38430a76cdee4c825",
+        "args": [
+          65535
+        ],
+        "expected": 65535,
+        "opt": "-O2",
+        "native": true,
+        "dragonbridge": true,
+        "oracle_exit": 0,
+        "oracle_stdout_hex": "ffff000000000000"
+      }
+    ]
+  },
+  "dynarmic": {
+    "commit": "ffe5789fc4df0f99aa30ab2f302faf3a2a72605b",
+    "header_blobs": {
+      "a64.h": "6f79f509c91fa4c90979069220588167e5783640",
+      "config.h": "d559189e07d834175835b475ed8f2042f5d9c87f",
+      "halt_reason.h": "121a8455cc9d602d352039fb56363aebbb2410ab",
+      "optimization_flags.h": "2f65f0bfa4891450cf0d8e6bdf17e0a6158e1600"
+    },
+    "compile_only_exit": 0,
+    "link_executed": false,
+    "jit_executed": false
+  },
+  "darling_runtime_executed": false,
+  "x86sim_runtime_executed": false,
+  "osxcross_executed": false,
+  "qemu_executed": false,
+  "rust_engine_executed": false
+}
