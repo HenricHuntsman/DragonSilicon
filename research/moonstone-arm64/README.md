@@ -447,3 +447,67 @@ configuration validated. The new loader/metadata tests are synthetic,
 including mixed RELA/RELR, BSS targets, direct and consecutive bitmap
 entries and rejected malformed tables. Real Googlebook/Moonstone images
 are still unavailable in this environment.
+
+## Alpha008 — accountable inventory and architecture-specific rebuild routing
+
+Alpha007 qualified synthetic native SVC trap/resume (8/8) and the standard
+RELR reference loader; it did not qualify arbitrary guest binaries. Alpha008
+strengthens the intake before the real guest-process integration:
+
+- Distinguish ELF32 i386 from ARM32, ARM64 and x86-64. Origin labels and
+  filename hints remain provenance, not proof of an ABI.
+- Report actual skipped directories, symlinks, special files, unclassified
+  files, unreadable/malformed inputs, native ZIP candidates without ELF
+  headers, other archive entries and opaque image/DEX/archive payloads.
+  File outcome counts cover each encountered file entry; directory descendants
+  that were not visited are unknown. Archive entry counts describe attempted
+  inspection, not committed ELF rows if an archive fails.
+- Bound total archive entries (including non-native members) and directory
+  entries, as well as the existing file/native member limits. Reason examples
+  and opaque payload lists are capped at 100; counts are retained separately.
+- Compare known APK ABI directory labels with actual little-endian ELF
+  headers. Mismatches require review; they are not silently converted.
+- Keep kernel modules, relocatable objects, core dumps and unsupported ELF
+  types out of userspace process work queues. This is routing, not a rebuild
+  or real kernel-module ABI check.
+- Dependency candidates must be inspected shared/PIE objects without PT_INTERP;
+  ordinary executables and .ko files cannot satisfy a DT_NEEDED by name alone.
+  This is still a candidate filter, not symbol/version/namespace resolution.
+- Explicitly distinguish scanning the supplied partitions from having all
+  seven expected partitions present. No claim of full payload coverage.
+- The workbench reports unresolved metadata, syntax failures, uninspected
+  source content, opaque payloads and blocked dependency-plan nodes.
+
+Run on **already extracted, owner-controlled copies**, not a live system root:
+
+```bash
+python3 -m unittest discover -s research/moonstone-arm64 -v
+python3 research/moonstone-arm64/moonstone_workbench.py \
+  --tree "googlebook=$MOONSTONE_EXTRACTED_ROOT" \
+  --max-files 200000 > moonstone-alpha008-inventory.json
+```
+
+The inventory may contain local filenames; review and redact before sharing.
+No file is converted, modified, downloaded or executed. The filesystem walk
+does not promise a race-proof sandbox for concurrently modified trees.
+Compressed kernel modules, image internals, DEX bytecode and nested APEX
+payloads are still unparsed. `target_groups` and `translation_candidates` are
+ISA-only counts, not process eligibility. Use `route_counts`,
+`coverage`, `review_queue`, and the per-entry metadata for triage.
+
+### Next integration gate
+
+Reuse `crates/stela-engine/src/execution/checked_memory.rs` (the existing
+`CheckedMemoryBlock` compiler/fault boundary) rather than allowing arbitrary
+raw `stela-dev run-blocks` code or replacing the Rust engine. Connect a
+bounded guest-memory map and trap/PC/register state to the process service;
+qualify fixed load/store, permission faults, page boundaries, atomics and
+resumed SVC against an independent reference first. The Python reference
+memory model is not this native integration. Rust toolchain and QEMU are
+required for that qualification.
+
+Additional gates: packed APS2 relocations; real ELF symbols and linker
+namespaces; RELRO; Bionic TLS; descriptor table/path namespace and thread,
+signal and futex semantics; ARM32 and x86-32 ABI qualification; actual target
+VM kernel/modules, Binder, init, SELinux, ART and graphics. Preserve verified
+boot and security checks. None is implied by a clean inventory or fixture run.

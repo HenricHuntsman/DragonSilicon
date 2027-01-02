@@ -14,7 +14,7 @@ from test_moonstone_alpha002 import fixture
 def arm32_header(endian="<"):
     data = bytearray(52)
     data[:7] = b"\x7fELF\x01" + (b"\x01" if endian == "<" else b"\x02") + b"\x01"
-    struct.pack_into(endian + "HI", data, 18, lab.EM_ARM, 1)
+    struct.pack_into(endian + "HHI", data, 16, 2, lab.EM_ARM, 1)
     return data
 
 
@@ -37,7 +37,7 @@ class SortTests(unittest.TestCase):
             result = sorter.sort_trees({"googlebook": google, "linux": linux})
             self.assertEqual(result["target_groups"], {"arm64_translation_review": 1,
                 "arm32_separate_runtime": 1, "x86_64_native_abi_review": 1,
-                "other_or_unsupported": 1})
+                "x86_32_separate_abi_review": 0, "other_or_unsupported": 1})
             gb = result["trees"]["googlebook"]
             self.assertEqual(gb["source_kind_counts"], {"build configuration": 1, "Kotlin": 1, "assembly": 2})
             self.assertEqual(gb["source_path_hint_counts"], {"android": 1, "arm32": 1, "arm64": 1})

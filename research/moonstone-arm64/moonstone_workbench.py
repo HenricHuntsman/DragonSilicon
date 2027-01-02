@@ -171,12 +171,27 @@ def resolve_hints(sources):
 
 
 def binary_route(row):
+    # Header kind is independent of ISA; a module, object or core dump is not
+    # a userspace process candidate. Archive labels are hints, not identity.
+    kind = row.get("elf_type")
+    if row["container"] == "file" and row["path"].lower().endswith(".ko"):
+        return "kernel_module_native_rebuild_review"
+    if kind == "relocatable":
+        return "relocatable_object_rebuild_review"
+    if kind == "core":
+        return "core_dump_diagnostic_only"
+    if row.get("archive_abi_matches_header") is False:
+        return "archive_abi_mismatch_review"
+    if kind not in ("executable", "shared_or_pie"):
+        return "unsupported_elf_type_review"
     if row["disposition"] == "translation_candidate":
         return "arm64_binary_translation_review"
     if row["disposition"] == "already_x86_64":
         return "x86_64_abi_review"
     if row["architecture"] == "arm" and row["elf_class"] == 32 and row["byte_order"] == "little":
         return "arm32_binary_runtime_review"
+    if row["architecture"] == "x86" and row["byte_order"] == "little":
+        return "x86_32_binary_abi_review"
     return "unsupported_binary_review"
 
 
@@ -188,6 +203,10 @@ def link_candidates(rows):
         if row["container"] != "file":
             continue
         meta = row.get("loader_metadata", {})
+        if (meta.get("status") != "inspected_program_headers" or
+                meta.get("elf_type") != "shared_or_pie" or meta.get("interpreter") or
+                row["path"].lower().endswith(".ko")):
+            continue
         names = {PurePosixPath(row["path"]).name}
         if meta.get("soname"):
             names.add(meta["soname"])
@@ -222,6 +241,17 @@ def workbench(trees, max_files=20000):
                            area(row["path"], "binary"))
         link_candidates(report["entries"])
         report["dependency_closure_plan"] = link_plan(report["entries"])
+        report["review_queue"] = {
+            "source_not_inspected": sum(not r["content_inspected"] for r in sources),
+            "source_syntax_failures": sum(r["syntax"] == "python_parse_failed" for r in sources),
+            "binary_metadata_unresolved": sum(r["loader_metadata"]["status"] != "inspected_program_headers"
+                                               for r in report["entries"]),
+            "dependency_plan_blocked": len(report["dependency_closure_plan"].get("blocked", {}))
+                if report["dependency_closure_plan"]["status"] == "candidate_graph_only" else None,
+            "archive_abi_mismatches": report["coverage"]["archive_abi_mismatches"],
+            "opaque_payloads": report["opaque_payload_count"],
+            "native_runtime_verified": False,
+        }
         report["area_counts"] = dict(Counter(row["area"] for row in sources + report["entries"]))
         report["route_counts"] = dict(Counter(row["conversion_route"] for row in sources + report["entries"]))
         report["content_inspected_count"] = sum(row["content_inspected"] for row in sources)
