@@ -1,0 +1,78 @@
+{
+  "schema": "upstream-reference-v1",
+  "review_date": "2027-01-02",
+  "policy": "References only, no download, install or vendoring. GitHub commit pins are observed snapshots, not approved dependency versions.",
+  "upstreams": [
+    {
+      "name": "capstone",
+      "url": "https://github.com/capstone-engine/capstone/tree/711734d0227012723dd8d74f5a9352f939fccad4",
+      "commit": "711734d0227012723dd8d74f5a9352f939fccad4",
+      "license_note": "BSD-style; review additional notices",
+      "role": "Optional independent decoder",
+      "source_vendored": false
+    },
+    {
+      "name": "lief",
+      "url": "https://github.com/lief-project/LIEF/tree/333fe3be17013d8f757bc2eb2039b470dfed3ef0",
+      "commit": "333fe3be17013d8f757bc2eb2039b470dfed3ef0",
+      "license_note": "Apache-2.0 repository metadata",
+      "role": "Optional ELF format inspection; investigate PE and Mach-O independently",
+      "source_vendored": false
+    },
+    {
+      "name": "qemu",
+      "url": "https://github.com/qemu/qemu/tree/38fd24469c8da0a5bbe12d2dc5e85c774fc49e07",
+      "commit": "38fd24469c8da0a5bbe12d2dc5e85c774fc49e07",
+      "license_note": "Mixed; per-file review",
+      "role": "Optional independent AArch64 Linux user execution",
+      "source_vendored": false
+    },
+    {
+      "name": "darling",
+      "url": "https://github.com/darlinghq/darling/tree/1b90acd358aee77946a2440c35557953307adfd7",
+      "commit": "1b90acd358aee77946a2440c35557953307adfd7",
+      "license_note": "GPL-3.0 repository metadata; mixed components",
+      "role": "Darwin API/loader reference only",
+      "source_vendored": false
+    },
+    {
+      "name": "fex",
+      "url": "https://github.com/FEX-Emu/FEX/tree/fdc513a577cd05b76c69615f776a8aacb7675cc1",
+      "commit": "fdc513a577cd05b76c69615f776a8aacb7675cc1",
+      "license_note": "MIT repository metadata",
+      "role": "Opposite ISA direction (x86 to ARM64); architecture reference only",
+      "source_vendored": false
+    },
+    {
+      "name": "dynarmic",
+      "url": "https://github.com/lioncash/dynarmic/tree/a41c380246d3d9f9874f0f792d234dc0cc17c180",
+      "commit": "a41c380246d3d9f9874f0f792d234dc0cc17c180",
+      "license_note": "0BSD repository metadata; archived",
+      "role": "AArch64 JIT reference only; maintenance gate",
+      "source_vendored": false
+    },
+    {
+      "name": "osxcross",
+      "url": "https://github.com/tpoechtrager/osxcross/tree/76d9dc15fec98fb87ec3dab9701251a8a37f3bd7",
+      "commit": "76d9dc15fec98fb87ec3dab9701251a8a37f3bd7",
+      "license_note": "GPL-2.0 repository metadata; SDK separately licensed",
+      "role": "Cross-compile for Darwin; not a runtime",
+      "source_vendored": false
+    },
+    {
+      "name": "unicorn",
+      "url": "https://github.com/unicorn-engine/unicorn/tree/7c5db94191defc1e04a4f66f4eb1220903cba837",
+      "commit": "7c5db94191defc1e04a4f66f4eb1220903cba837",
+      "license_note": "GPL-2.0 repository metadata",
+      "role": "Optional separate emulator reference",
+      "source_vendored": false
+    },
+    {
+      "name": "llvm",
+      "url": "https://llvm.org/docs/",
+      "role": "Installed LLVM C disassembler ABI; actual LLVM 19 test",
+      "license_note": "LLVM project licensing and third-party notices require review; installed tool only",
+      "source_vendored": false
+    }
+  ]
+}
