@@ -5,17 +5,15 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import platform
 import re
 import shutil
-import stat
 import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from moonstone_lab import ElfError, require, run_command
+from moonstone_lab import ElfError, require, run_command, read_bounded
 
 REGS = {"arm64": ("w0", "w1", "w2", "w3"),
         "arm32": ("r0", "r1", "r2", "r3"),
@@ -184,15 +182,7 @@ def emit(code, target):
 
 
 def read_source(path):
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as stream:
-        before = os.fstat(stream.fileno())
-        require(stat.S_ISREG(before.st_mode) and before.st_size <= MAX_SOURCE, "invalid source file")
-        data = stream.read(MAX_SOURCE+1)
-        after = os.fstat(stream.fileno())
-        require(len(data) <= MAX_SOURCE and (before.st_size, before.st_mtime_ns, before.st_ctime_ns) ==
-                (after.st_size, after.st_mtime_ns, after.st_ctime_ns), "source changed or too large")
-        return data.decode("utf-8")
+    return read_bounded(path, MAX_SOURCE).decode("utf-8")
 
 
 def digest(data):
@@ -204,12 +194,12 @@ def convert(source, origin, target, out):
     generated = emit(code, target)
     out.mkdir(parents=True, exist_ok=False)
     filename = "converted.c" if target == "c" else "converted.S"
-    (out/filename).write_text(generated, encoding="utf-8")
+    (out/filename).write_bytes(generated.encode("utf-8"))
     report = {"source_isa": origin, "target": target, "source_sha256": digest(source),
               "output_sha256": digest(generated), "output": filename, "instructions": len(code),
               "reference_result": evaluate(code), "status": "generated_unqualified",
               "original_untouched": True, "executed": False}
-    (out/"conversion.json").write_text(json.dumps(report, indent=2)+"\n")
+    (out/"conversion.json").write_bytes((json.dumps(report, indent=2)+"\n").encode("utf-8"))
     return report
 
 

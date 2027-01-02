@@ -250,13 +250,13 @@ def parse_json(text):
 def output(program,source,out):
     generated=emit_c(program)
     out.mkdir(parents=True,exist_ok=False)
-    (out/"portable.c").write_text(generated)
-    (out/"program.json").write_text(json.dumps(program,indent=2)+"\n")
+    (out/"portable.c").write_bytes(generated.encode("utf-8"))
+    (out/"program.json").write_bytes((json.dumps(program,indent=2)+"\n").encode("utf-8"))
     receipt={"source_sha256":hashlib.sha256(source.encode()).hexdigest(),
              "generated_sha256":hashlib.sha256(generated.encode()).hexdigest(),
              "bits":program["bits"],"args":program["args"],"instructions":len(program["code"]),
              "status":"generated_unqualified","native_executed":False}
-    (out/"conversion.json").write_text(json.dumps(receipt,indent=2)+"\n")
+    (out/"conversion.json").write_bytes((json.dumps(receipt,indent=2)+"\n").encode("utf-8"))
     return receipt
 
 
