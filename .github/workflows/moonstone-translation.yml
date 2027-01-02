@@ -56,6 +56,12 @@ jobs:
             --out "$RUNNER_TEMP/moonstone-portir-native" \
             --cross-out "$RUNNER_TEMP/moonstone-portir-cross"
 
+      - name: Real ELF shared-object linkage and raw ARM64 binary lift
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          python3 research/moonstone-arm64/moonstone_dynlink_qualify.py --out "$RUNNER_TEMP/moonstone-real-elf"
+          python3 research/moonstone-arm64/moonstone_binary_ir.py qualify --out "$RUNNER_TEMP/moonstone-raw-lift" --qemu qemu-aarch64
+
       - name: Build DragonSilicon development engine
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         id: engine
@@ -118,6 +124,10 @@ jobs:
             ${{ runner.temp }}/moonstone-source-cross/qualification.json
             ${{ runner.temp }}/moonstone-portir-native/qualification.json
             ${{ runner.temp }}/moonstone-portir-cross/qualification.json
+            ${{ runner.temp }}/moonstone-real-elf/qualification.json
+            ${{ runner.temp }}/moonstone-real-elf/*.so
+            ${{ runner.temp }}/moonstone-raw-lift/qualification.json
+            ${{ runner.temp }}/moonstone-raw-lift/*.elf
           retention-days: 7
           if-no-files-found: warn
 
