@@ -57,3 +57,16 @@ The Rust audit source inventory is heuristic and the compiled ignored-test
 listing is separate. Neither executes ignored tests or converts a cancelled,
 skipped, or ignored test to a pass. Review benchmark cost and external
 hardware/oracle requirements before choosing any ignored test to run.
+
+
+### Alpha011 Fix01 — control-flow lifting
+
+The raw ARM64 leaf lifter now supports 64-bit CBZ, CBNZ and unconditional B
+to a strictly forward, in-range instruction boundary. It translates each
+machine instruction address to the correct IR index, including instructions
+that expand to multiple IR operations. Multiple reachable RET x30 paths are
+supported. The existing acyclic IR verifier rejects unreachable code,
+uninitialized values at branch joins, backward branches, loops, out-of-range
+targets, 32-bit conditional forms and general calls. Qualification adds both
+taken and not-taken paths, including a join following expanded instructions.
+Memory operands, indirect control flow, flags and full ABI support remain open.
