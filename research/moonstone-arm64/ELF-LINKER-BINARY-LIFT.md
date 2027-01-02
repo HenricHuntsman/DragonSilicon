@@ -1,0 +1,28 @@
+# Moonstone Alpha010: ELF reference linking and raw ARM64 lifting
+
+This research layer is deliberately separate from a production Android dynamic linker and from DragonSilicon's native Rust translation engine. It neither runs supplied ELF objects nor claims to boot Moonstone.
+
+## Link an explicit dependency closure
+
+```bash
+python3 moonstone_dynlink.py --root libconsumer.so \
+  --object libconsumer.so=0x100000=libconsumer.so \
+  --object libprovider.so=0x200000=libprovider.so
+```
+
+Supported: little-endian ELF64 ET_DYN for AArch64 or x86-64, explicit distinct page-aligned bases, bounded file-backed SysV hash and symbol tables, acyclic DT_NEEDED closure, limited global/weak/local symbols, RELA RELATIVE/ABS64/GLOB_DAT/JUMP_SLOT, RELR and Android APS2 RELA. Relocations are validated before writes, targets are writable non-executable pages, exact page-aligned RELRO is sealed after relocation; no host pointers are created. This model refuses mixed architectures, unresolved strong/ambiguous definitions, W+X, text relocations, unsupported metadata and cyclic dependency graphs. It does not implement ELF interposition, GNU hash-only binaries, GNU symbol versions, TLS, constructors, IFUNC, PLT lazy binding, unrecognized GNU properties, Android namespaces, interpreter loading, general RELRO rounding or Bionic.
+
+Recognized GNU property notes are strictly parsed and reported, not enforced; this is not CET, BTI, PAC or GCS execution support.
+
+## Lift raw AArch64 instruction bytes
+
+```bash
+python3 moonstone_binary_ir.py convert leaf.arm64 --args 2 --out output
+python3 moonstone_binary_ir.py qualify --out qualification --qemu qemu-aarch64
+python3 moonstone_dynlink_qualify.py --out elf-qualification
+python3 -m unittest discover -s . -v
+```
+
+The lift converts bounded little-endian register-only 64-bit leaves with exact RET x30, MOVZ/MOVN, register MOV, ADD/SUB (immediate or unshifted register), AND/ORR/EOR (unshifted), and MUL. It emits verified portable IR, C source and source digest; user input is never executed by the converter. Only deterministic built-in fixtures execute during qualification. Native compilation chooses the compiler's host ISA; on x86-64 this is actual x86-64 code, on Apple Silicon it is native ARM64, not Rosetta. The optional QEMU oracle requires QEMU when requested and compares the original ARM64 result as eight little-endian bytes. Unsupported registers, flags, memory, branches, system instructions, stack, dynamic control transfer and general binary translation fail closed. Full ELF-to-ELF rewriting still needs ABI, memory and control-flow support and integration with the Rust engine. Mac ELF reference tests model Linux ELF, not Mach-O; Rosetta is a separate gate.
+
+The real ELF qualification builds a freestanding consumer and provider using the native Linux x86-64 compiler, compares modeled bindings to independent nm export addresses, and verifies the relocated bytes without executing the supplied shared objects.

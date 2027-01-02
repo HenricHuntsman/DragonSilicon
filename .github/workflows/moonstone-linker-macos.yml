@@ -1,0 +1,41 @@
+name: Moonstone native Mac portable qualification
+on:
+  pull_request:
+    paths:
+      - 'research/moonstone-arm64/moonstone_dynlink.py'
+      - 'research/moonstone-arm64/moonstone_binary_ir.py'
+      - 'research/moonstone-arm64/test_moonstone_dynlink.py'
+      - 'research/moonstone-arm64/test_moonstone_binary_ir.py'
+      - '.github/workflows/moonstone-linker-macos.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mac-portable:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Record native host architecture
+        run: |
+          sw_vers
+          uname -m
+          cc --version
+      - name: ELF reference model and ARM64 lift unit tests
+        working-directory: research/moonstone-arm64
+        run: python3 -m unittest -v test_moonstone_dynlink test_moonstone_binary_ir
+      - name: Compile and run trusted lifted code on Mac
+        run: python3 research/moonstone-arm64/moonstone_binary_ir.py qualify --out "$RUNNER_TEMP/moonstone-mac-lift"
+      - name: Upload native Mac qualification
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: moonstone-macos-lift-${{ github.sha }}
+          path: ${{ runner.temp }}/moonstone-mac-lift/qualification.json
+          if-no-files-found: warn
+          retention-days: 7
