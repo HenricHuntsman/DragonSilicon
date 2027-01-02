@@ -295,3 +295,40 @@ fn other_half_integer_forms_still_match_the_reference() {
         }
     }
 }
+
+#[test]
+fn moonstone_fp16_half_to_integer_covers_zero_and_subnormal_fields() {
+    let target = TargetCpu::X86_64_V4.with_avx512fp16();
+    let supported = TargetCpu::detect().supports(target);
+    let integer = IntegerFormat {
+        width: IntegerWidth::Bits16,
+        signed: true,
+    };
+    for (word, mode) in [
+        (0x0ef9_b883, IntegerRounding::TowardZero),
+        (0x0e79_a883, IntegerRounding::NearestEven),
+        (0x0e79_c883, IntegerRounding::NearestAway),
+        (0x0ef9_a883, IntegerRounding::TowardPositive),
+        (0x0e79_b883, IntegerRounding::TowardNegative),
+    ] {
+        let code = compile(word, target);
+        if supported {
+            let reference = |bits| {
+                to_integer(Format::Half, integer, 0, mode, 0, bits)
+                    .ok()
+                    .map(|outcome| (outcome.bits, outcome.exceptions))
+            };
+            assert!(check(
+                &code,
+                word,
+                target,
+                4,
+                [0, 1, 2, 3, 4, 5, 6, 7],
+                0,
+                0,
+                &reference,
+            ));
+        }
+    }
+    std::println!("FP16 half-to-integer regression native execution: {supported}");
+}

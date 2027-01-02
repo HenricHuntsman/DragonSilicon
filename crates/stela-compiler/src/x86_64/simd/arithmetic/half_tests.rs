@@ -516,3 +516,44 @@ fn packed_half_division_by_zero_completes_inline() {
         }
     }
 }
+
+#[test]
+fn moonstone_fp16_native_guard_retries_covered_zero_lanes() {
+    let target = TargetCpu::X86_64_V4.with_avx512fp16();
+    let word = 0x6e45_3c83;
+    // Compile on all hosts; execute only where the selected features exist.
+    let code = compile(word, target);
+    if !TargetCpu::detect().supports(target) {
+        std::println!("FP16 native regression compiled; FP16 CPU unavailable");
+        return;
+    }
+    let inputs = [
+        (0x0000, 0x344e),
+        (0x8000, 0x4900),
+        (0x3f87, 0xa903),
+        (0x3c00, 0x2df3),
+        (0x77bf, 0xb97a),
+        (0x4580, 0x4580),
+        (0xbe48, 0xcafe),
+        (0x4b80, 0x911c),
+    ];
+    let mut initial = GuestState::default();
+    initial.x[30] = RETURN;
+    initial.v[D as usize] = [u64::MAX, u64::MAX];
+    let mut expected = initial.clone();
+    expected.v[D as usize] = [0; 2];
+    for (lane, (left, right)) in inputs.into_iter().enumerate() {
+        let shift = 16 * (lane % 4);
+        initial.v[N as usize][lane / 4] |= left << shift;
+        initial.v[M as usize][lane / 4] |= right << shift;
+        let result = evaluate(Format::Half, BinaryOperation::Divide, 0, left, right).unwrap();
+        expected.v[D as usize][lane / 4] |= result.bits << shift;
+        expected.fpsr |= result.exceptions;
+    }
+    expected.v[N as usize] = initial.v[N as usize];
+    expected.v[M as usize] = initial.v[M as usize];
+    let mut actual = initial;
+    assert_eq!(run(&code, &mut actual), RETURN);
+    assert_eq!(actual, expected);
+    std::println!("FP16 native zero-lane regression executed");
+}

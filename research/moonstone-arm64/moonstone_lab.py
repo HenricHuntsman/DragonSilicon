@@ -306,6 +306,12 @@ def qualify(engine, qemu, out):
                 require(execution["exit_code"] == 0, "DragonSilicon execution failed")
                 result = json.loads(execution["stdout"])
                 check_run(result, body, expected)
+                # Consume the actual native X0 in a checked synthetic SVC
+                # handoff. The wrapper's X8 setup is modeled, not native.
+                from moonstone_process import fixture_exit_handoff
+                handoff = fixture_exit_handoff(elf, len(body), result["state"]["x"][0])
+                require(handoff["exit_status"] == reference["exit_code"], "modeled exit differs from QEMU")
+                row[pass_name + "_process_handoff"] = handoff
                 row[pass_name + "_outcome"] = result["outcome"]
             row["status"] = "passed"
         except (OSError, ValueError, KeyError, IndexError, TypeError, subprocess.TimeoutExpired) as exc:

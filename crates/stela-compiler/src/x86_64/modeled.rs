@@ -560,10 +560,10 @@ mod half {
     }
 
     /// One lane of `left` * `right` + `addend`, each sign changed first as the
-    /// form says and the exact sum rounded once. Infinity times zero is
-    /// invalid even with a NaN addend; otherwise the result of NaN operands is
-    /// the first NaN of `left`, `right` and `addend`, quiet with its sign
-    /// unchanged.
+    /// form says and the exact sum rounded once. NaN operands take precedence
+    /// over the invalid zero-times-infinity product: the first NaN of
+    /// `left`, `right` and `addend` is quieted with its sign unchanged.
+    /// A signaling NaN raises invalid, but a quiet NaN addend alone does not.
     pub(super) fn fused(
         [left, addend, right]: [u16; 3],
         [negate_product, negate_addend]: [bool; 2],
@@ -571,15 +571,14 @@ mod half {
     ) -> (u16, u32) {
         let invalid = (INDEFINITE, INVALID);
         let (x, y) = (value(left), value(right));
-        if !nan(left) && !nan(right) && (x == 0.0 && y.is_infinite() || x.is_infinite() && y == 0.0)
-        {
-            return invalid;
-        }
         if let Some(&first) = [left, right, addend].iter().find(|&&bits| nan(bits)) {
             let status = [left, right, addend]
                 .iter()
                 .any(|&bits| nan(bits) && bits & QUIET == 0);
             return (first | QUIET, if status { INVALID } else { 0 });
+        }
+        if x == 0.0 && y.is_infinite() || x.is_infinite() && y == 0.0 {
+            return invalid;
         }
         let sign = |negative: bool| if negative { SIGN } else { 0 };
         let product_sign = (left ^ right) & SIGN ^ sign(negate_product);
@@ -1705,6 +1704,12 @@ mod tests {
         assert_eq!(from_double(1e300, 3), (0x7bff, OVERFLOW | INEXACT));
         // Infinity times zero is invalid, as is infinities of opposite sign.
         assert_eq!(fused([0, 0, 0x7c00], [false, false], 0), (0xfe00, INVALID));
+        // Captured AVX512-FP16 VFMADD132PH lane: 0 * inf + QNaN.
+        assert_eq!(fused([0, 0x7ff6, 0x7c00], [false, false], 3), (0x7ff6, 0));
+        assert_eq!(
+            fused([0, 0x7df6, 0x7c00], [false, false], 3),
+            (0x7ff6, INVALID)
+        );
         assert_eq!(
             fused([0x7c00, 0x7c00, 0x3c00], [false, true], 0),
             (0xfe00, INVALID)
