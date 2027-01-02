@@ -147,6 +147,23 @@ def qualify(engine, qemu, out):
             row = {"name": name, "status": "failed", "error": str(exc)}
         rows.append(row)
         print(name+": "+row["status"]+(f" ({row.get('error')})" if row["status"] != "passed" else ""), flush=True)
+        if row["status"] == "failed":
+            # Generated fixture receipts only; expose the actual mismatching
+            # PC/trap/register values without dumping unrelated execution data.
+            for receipt in row.get("native_traps", []):
+                execution = receipt.get("execution", {})
+                try:
+                    observed = json.loads(execution.get("stdout", ""))
+                    state = observed.get("state", {})
+                    registers = state.get("x", [])
+                    diagnostic = {"entry_pc":receipt.get("entry_pc"),"pc":observed.get("pc"),
+                                  "reason":observed.get("outcome",{}).get("reason"),
+                                  "x0":registers[0] if len(registers)>0 else None,
+                                  "x8":registers[8] if len(registers)>8 else None,
+                                  "sp":state.get("sp"),"nzcv":state.get("nzcv")}
+                    print("  synthetic native receipt: "+json.dumps(diagnostic), flush=True)
+                except (ValueError, TypeError, AttributeError, IndexError):
+                    pass
     passed = sum(row["status"] == "passed" for row in rows)
     report = {"kind": "moonstone_native_svc_resume_qualification", "passed": passed,
               "failed": len(rows)-passed, "android_compatible": False,
