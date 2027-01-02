@@ -57,7 +57,7 @@ def target_groups(rows):
     return counts
 
 
-def scan_partition(root, max_files=20000, *, source_classifier=None, skip_dirs=()):
+def scan_partition(root, max_files=20000, *, source_classifier=None, source_inspector=None, binary_inspector=None, skip_dirs=()):
     root = Path(root)
     require(root.is_dir() and not root.is_symlink(), "partition root must be a real directory")
     require(0 < max_files <= 200000, "max-files must be 1..200000")
@@ -86,7 +86,10 @@ def scan_partition(root, max_files=20000, *, source_classifier=None, skip_dirs=(
                     file_rows, file_opaque = [], []
                     source = None
                     if arch:
-                        file_rows.append({"path": rel, "container": "file", **arch})
+                        direct = {"path": rel, "container": "file", **arch}
+                        if binary_inspector is not None:
+                            direct["loader_metadata"] = binary_inspector(f, before.st_size, arch)
+                        file_rows.append(direct)
                     elif p.suffix.lower() in ARCHIVE_SUFFIXES:
                         archives += 1
                         require(before.st_size <= MAX_ARCHIVE, "archive exceeds inspection size limit")
@@ -117,6 +120,8 @@ def scan_partition(root, max_files=20000, *, source_classifier=None, skip_dirs=(
                                     file_rows.append({"path": rel, "member": member, "container": "archive", **nested})
                     elif source_classifier is not None:
                         source = source_classifier(rel)
+                        if source is not None and source_inspector is not None:
+                            source = source_inspector(source, f, before.st_size)
                     after = os.fstat(f.fileno())
                     require((before.st_size, before.st_mtime_ns, before.st_ctime_ns) ==
                             (after.st_size, after.st_mtime_ns, after.st_ctime_ns), "input changed during inventory")
