@@ -34,22 +34,39 @@ def elf_arch(header):
     require(version == 1, "invalid ELF version")
     name = {EM_AARCH64: "aarch64", EM_X86_64: "x86_64", EM_ARM: "arm"}.get(machine, f"machine-{machine}")
     require(machine not in (EM_AARCH64, EM_X86_64) or width == 64, "machine/class mismatch")
+    require(machine != EM_ARM or width == 32, "machine/class mismatch")
     return {"architecture": name, "elf_class": width,
             "byte_order": "little" if endian == "<" else "big",
             "machine": machine, "disposition": ("translation_candidate" if name == "aarch64" and endian == "<"
                          else "already_x86_64" if name == "x86_64" and endian == "<" else "other_or_unsupported")}
 
 
-def scan_partition(root, max_files=20000):
+def target_groups(rows):
+    counts = {"arm64_translation_review": 0, "arm32_separate_runtime": 0,
+              "x86_64_native_abi_review": 0, "other_or_unsupported": 0}
+    for row in rows:
+        if row["disposition"] == "translation_candidate":
+            group = "arm64_translation_review"
+        elif row["architecture"] == "arm" and row["elf_class"] == 32 and row["byte_order"] == "little":
+            group = "arm32_separate_runtime"
+        elif row["disposition"] == "already_x86_64":
+            group = "x86_64_native_abi_review"
+        else:
+            group = "other_or_unsupported"
+        counts[group] += 1
+    return counts
+
+
+def scan_partition(root, max_files=20000, *, source_classifier=None, skip_dirs=()):
     root = Path(root)
     require(root.is_dir() and not root.is_symlink(), "partition root must be a real directory")
     require(0 < max_files <= 200000, "max-files must be 1..200000")
-    rows, errors, opaque = [], [], []
+    rows, errors, opaque, sources = [], [], [], []
     seen = archives = members_seen = 0
     truncated = False
     for current, dirs, files in os.walk(root, followlinks=False,
             onerror=lambda ex: errors.append({"error": type(ex).__name__})):
-        dirs[:] = sorted(x for x in dirs if not (Path(current) / x).is_symlink())
+        dirs[:] = sorted(x for x in dirs if x not in skip_dirs and not (Path(current) / x).is_symlink())
         for name in sorted(files):
             if seen >= max_files or members_seen >= MAX_CANDIDATES:
                 truncated = True
@@ -66,8 +83,10 @@ def scan_partition(root, max_files=20000):
                     require(stat.S_ISREG(before.st_mode), "not a regular file")
                     header = f.read(64)
                     arch = elf_arch(header)
+                    file_rows, file_opaque = [], []
+                    source = None
                     if arch:
-                        rows.append({"path": rel, "container": "file", **arch})
+                        file_rows.append({"path": rel, "container": "file", **arch})
                     elif p.suffix.lower() in ARCHIVE_SUFFIXES:
                         archives += 1
                         require(before.st_size <= MAX_ARCHIVE, "archive exceeds inspection size limit")
@@ -80,7 +99,7 @@ def scan_partition(root, max_files=20000):
                                     continue
                                 member = item.filename
                                 if member in ("apex_payload.img", "original_apex", "original_apex.zip"):
-                                    opaque.append({"path": rel, "member": member,
+                                    file_opaque.append({"path": rel, "member": member,
                                                    "reason": "nested image requires separate offline inspection"})
                                 # Inspect native library candidates, never extract archive paths.
                                 if not member.lower().endswith(".so") and not member.startswith("lib/"):
@@ -95,10 +114,16 @@ def scan_partition(root, max_files=20000):
                                 with z.open(item) as src:
                                     nested = elf_arch(src.read(64))
                                 if nested:
-                                    rows.append({"path": rel, "member": member, "container": "archive", **nested})
+                                    file_rows.append({"path": rel, "member": member, "container": "archive", **nested})
+                    elif source_classifier is not None:
+                        source = source_classifier(rel)
                     after = os.fstat(f.fileno())
                     require((before.st_size, before.st_mtime_ns, before.st_ctime_ns) ==
                             (after.st_size, after.st_mtime_ns, after.st_ctime_ns), "input changed during inventory")
+                    rows.extend(file_rows)
+                    opaque.extend(file_opaque)
+                    if source is not None:
+                        sources.append(source)
             except (OSError, ValueError, RuntimeError, zipfile.BadZipFile, NotImplementedError) as exc:
                 errors.append({"path": rel, "error": str(exc)})
         if truncated:
@@ -106,6 +131,9 @@ def scan_partition(root, max_files=20000):
     # Archive payloads are explicitly incomplete; an inventory pass is not a native execution claim.
     return {"files_seen": seen, "archives_seen": archives, "native_members_seen": members_seen,
             "architecture_counts": dict(Counter(r["architecture"] for r in rows)),
+            "target_groups": target_groups(rows),
+            "source_entries": sources,
+            "skipped_directory_names": sorted(skip_dirs),
             "translation_candidates": sum(r["disposition"] == "translation_candidate" for r in rows),
             "already_x86_64": sum(r["disposition"] == "already_x86_64" for r in rows),
             "entries": rows, "errors": errors, "opaque_payloads": opaque,
@@ -122,6 +150,8 @@ def inventory(partitions, max_files=20000):
         counts.update(result["architecture_counts"])
     return {"kind": "moonstone_partition_architecture_inventory",
             "architecture_counts": dict(counts),
+            "platform_provenance": "owner_supplied_android_partition_labels_not_elf_os_abi",
+            "target_groups": target_groups(row for result in results.values() for row in result["entries"]),
             "translation_candidates": sum(r["translation_candidates"] for r in results.values()),
             "already_x86_64": sum(r["already_x86_64"] for r in results.values()),
             "opaque_payloads": sum(len(r["opaque_payloads"]) for r in results.values()),

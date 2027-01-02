@@ -16,6 +16,7 @@ from pathlib import Path
 
 from moonstone_lab import ELF64, PH64, PT_LOAD, PF_W, PF_X, ElfError, require, sha
 from moonstone_loader import PAGE, PF_R, Region, load_image, read_regular, round_up
+from moonstone_vmem import ReferenceMemory
 
 STACK_TOP = 0x7fff0000
 STACK_SIZE = 256 * 1024
@@ -33,6 +34,9 @@ EFAULT, EINVAL, EBADF, ENOSYS, ENOSPC = 14, 22, 9, 38, 28
 
 def put(memory, address, data):
     if not data:
+        return
+    if isinstance(memory, ReferenceMemory):
+        memory.write(address, data)
         return
     region, offset = memory.locate(address, len(data), PF_W)
     require(not region.flags & PF_X, "write to executable memory")
@@ -123,7 +127,7 @@ class Process:
         sp = (cursor - len(payload)) & -16
         require(sp >= stack_base, "initial stack overflow")
         put(image, sp, payload)
-        return cls(image, image.entry, sp, TLS_BASE, auxv, stdin=stdin)
+        return cls(ReferenceMemory(image), image.entry, sp, TLS_BASE, auxv, stdin=stdin)
 
     def dispatch_svc(self):
         """Handle one explicit reference trap with bounded, in-memory effects."""
@@ -166,6 +170,14 @@ class Process:
                     put(self.memory, b, data)
                     self.stdin_offset += len(data)
                     ret = len(data)
+            elif n == 214:  # brk, raw Linux return convention
+                ret = self.memory.brk(a)
+            elif n == 222:  # mmap; anonymous private reference pages only
+                ret = self.memory.mmap(a, b, c, *self.registers[3:6])
+            elif n == 226:  # mprotect; no executable anonymous mappings
+                ret = self.memory.mprotect(a, b, c)
+            elif n == 215:  # munmap
+                ret = self.memory.munmap(a, b)
             elif n == 113:  # deterministic clock_gettime, not host time
                 if a not in (0, 1):
                     ret = -EINVAL
@@ -184,6 +196,7 @@ class Process:
                 "entry": self.memory.entry, "pc": self.pc, "sp": self.sp,
                 "thread_pointer": self.thread_pointer, "auxv": self.auxv,
                 "syscalls": self.calls, "exit_status": self.exit_status,
+                "virtual_memory": self.memory.report(),
                 "stdout_hex": self.stdout.hex(), "stderr_hex": self.stderr.hex(),
                 "native_execution": False, "host_syscalls_forwarded": False,
                 "real_android_tls": False, "android_compatible": False}
