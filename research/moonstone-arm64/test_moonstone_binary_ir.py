@@ -18,7 +18,7 @@ class BinaryLiftTest(unittest.TestCase):
             m.lift(words([0x8b010000,m.RET]),1)
     def test_disallowed_registers_and_opcodes(self):
         for w in (0x910003e0,0x8b070000,0x8b010007,0x2a010000,0x8b010400,
-                  0xab010000,0x14000001,0xd4000001,0xf9400000,0xd65f0000,0xf2800000):
+                  0xab010000,0x14000000,0x94000001,0xd4000001,0xf9400000,0xd65f0000,0xf2800000):
             with self.subTest(w=hex(w)),self.assertRaises(ElfError):
                 m.lift(words([w,m.RET]),2)
     def test_extent(self):
@@ -52,3 +52,22 @@ class BinaryLiftTest(unittest.TestCase):
                 return SimpleNamespace(returncode=0,stdout=struct.pack("<Q",42),stderr=b"")
             with patch.object(m.subprocess,"run",side_effect=run):
                 self.assertTrue(m.run_oracle("qemu",p,words([0xd2800540,m.RET]),[],42)["passed"])
+
+    def test_branch_fixups_expanded_ir(self):
+        raw=words([0xb5000060,0x91001c00,0x14000002,0x91000800,m.RET])
+        ir=m.lift(raw,1)
+        self.assertEqual(ir["code"][0],["nez",0,4])
+        self.assertEqual(ir["code"][3],["jmp",6])
+        self.assertEqual(m.evaluate(ir,[3]),5)
+    def test_branch_targets_invalid(self):
+        for w in (0x14000000,0x17ffffff,0x14000003,0xb4000000,0xb4ffffe0,0xb4000060,
+                  0x34000020,0xb400003f):
+            with self.subTest(w=hex(w)),self.assertRaises(ElfError):
+                m.lift(words([w,m.RET]),1)
+    def test_branch_requires_all_paths_initialized(self):
+        # CBZ bypasses initialization of x1.
+        with self.assertRaisesRegex(ElfError,"uninitialized"):
+            m.lift(words([0xb4000040,0xd2800021,0x8b010000,m.RET]),1)
+    def test_branch_unreachable_instruction(self):
+        with self.assertRaisesRegex(ElfError,"unreachable"):
+            m.lift(words([0x14000002,0xd2800000,m.RET]),1)

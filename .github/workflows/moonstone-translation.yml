@@ -61,6 +61,13 @@ jobs:
         run: |
           python3 research/moonstone-arm64/moonstone_binary_ir.py qualify --out "$RUNNER_TEMP/moonstone-raw-lift" --qemu qemu-aarch64
 
+      - name: Cross-link real AArch64 ELF objects with GNU hash and RELRO
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          python3 research/moonstone-arm64/moonstone_dynlink_qualify.py \
+            --out "$RUNNER_TEMP/moonstone-arm64-real-elf" --cc clang-21 --nm llvm-nm-21 \
+            --target aarch64 --hash-style gnu --relro
+
       - name: Build DragonSilicon development engine
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         id: engine
@@ -125,12 +132,65 @@ jobs:
             ${{ runner.temp }}/moonstone-portir-cross/qualification.json
             ${{ runner.temp }}/moonstone-raw-lift/qualification.json
             ${{ runner.temp }}/moonstone-raw-lift/*.elf
+            ${{ runner.temp }}/moonstone-arm64-real-elf/qualification.json
+            ${{ runner.temp }}/moonstone-arm64-real-elf/*.so
           retention-days: 7
           if-no-files-found: warn
 
       - name: Engine, compiler, loader and CLI regression tests
         if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
         run: cargo test --locked --no-fail-fast -p stela-dev -p stela-compiler -p stela-engine -p stela-loader
+
+      - name: List ignored Rust tests without executing them
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: |
+          set -uo pipefail
+          cargo test --locked --no-fail-fast -p stela-dev -p stela-compiler -p stela-engine -p stela-loader \
+            --lib --bins --tests -- --ignored --list 2>&1 | tee "$RUNNER_TEMP/moonstone-ignored-list.log"
+          result=$?
+          python3 research/moonstone-arm64/moonstone_skip_audit.py --root . \
+            --compiled-log "$RUNNER_TEMP/moonstone-ignored-list.log" --list-exit-code "$result" \
+            --out "$RUNNER_TEMP/moonstone-compiled-skip-audit.json"
+
+      - name: Run reviewed ignored compiler diagnostics on bounded synthetic bytes
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: |
+          python3 research/moonstone-arm64/moonstone_reviewed_ignored.py --root . \
+            --out "$RUNNER_TEMP/moonstone-reviewed-ignored"
+
+      - name: Upload compiled ignore evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: moonstone-compiled-ignore-audit-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/moonstone-ignored-list.log
+            ${{ runner.temp }}/moonstone-compiled-skip-audit.json
+            ${{ runner.temp }}/moonstone-reviewed-ignored/*
+          retention-days: 7
+          if-no-files-found: warn
+
+  skip-audit:
+    name: Rust ignored annotation inventory (no skipped test execution)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Inventory tracked Rust ignore candidates
+        run: python3 research/moonstone-arm64/moonstone_skip_audit.py --root . --out "$RUNNER_TEMP/moonstone-source-skip-audit.json"
+      - name: Upload source ignore inventory
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: moonstone-source-ignore-audit-${{ github.sha }}
+          path: ${{ runner.temp }}/moonstone-source-skip-audit.json
+          retention-days: 7
+          if-no-files-found: warn
 
   real-elf:
     name: Real compiler-built x86-64 ELF linker qualification
@@ -148,11 +208,18 @@ jobs:
           set -euo pipefail
           cc --version
           ld --version
-          python3 research/moonstone-arm64/moonstone_dynlink_qualify.py --out "$RUNNER_TEMP/moonstone-real-elf" 2>&1 | tee "$RUNNER_TEMP/moonstone-real-elf.log"
+          for style in sysv gnu both; do
+            python3 research/moonstone-arm64/moonstone_dynlink_qualify.py \
+              --out "$RUNNER_TEMP/moonstone-real-elf-$style" --hash-style "$style" \
+              2>&1 | tee -a "$RUNNER_TEMP/moonstone-real-elf.log"
+            python3 research/moonstone-arm64/moonstone_dynlink_qualify.py \
+              --out "$RUNNER_TEMP/moonstone-real-elf-$style-relro" --hash-style "$style" --relro \
+              2>&1 | tee -a "$RUNNER_TEMP/moonstone-real-elf.log"
+          done
       - name: Inspect generated ELF metadata even on failure
         if: always()
         run: |
-          for lib in "$RUNNER_TEMP/moonstone-real-elf/"*.so; do
+          for lib in "$RUNNER_TEMP"/moonstone-real-elf-*/*.so; do
             if test -f "$lib"; then
               readelf -h -l -d -r -s "$lib"
             fi
@@ -164,7 +231,7 @@ jobs:
           name: moonstone-real-elf-${{ github.sha }}
           path: |
             ${{ runner.temp }}/moonstone-real-elf.log
-            ${{ runner.temp }}/moonstone-real-elf/qualification.json
-            ${{ runner.temp }}/moonstone-real-elf/*.so
+            ${{ runner.temp }}/moonstone-real-elf-*/qualification.json
+            ${{ runner.temp }}/moonstone-real-elf-*/*.so
           if-no-files-found: warn
           retention-days: 7

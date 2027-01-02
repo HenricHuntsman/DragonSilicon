@@ -23,7 +23,7 @@ def aps(*values):
 
 
 def fixture(name="libconsumer.so",machine=EM_AARCH64,needed=(),symbols=(),rela=(),
-            plt=(),relr=(),packed=None,relro=False,initial=(),extra=(),property_note=None):
+            plt=(),relr=(),packed=None,relro=False,initial=(),extra=(),property_note=None,hash_style="sysv",gnu_override=None,with_sections=False):
     # Each symbol: name, info, visibility, section, value, size.
     data=bytearray(0x4000); strings=bytearray(b"\0")
     def string(s):
@@ -36,7 +36,21 @@ def fixture(name="libconsumer.so",machine=EM_AARCH64,needed=(),symbols=(),rela=(
     h=struct.pack("<"+"I"*(3+count),1,count,int(count>1),*([0]*count))
     data[0x900:0x900+len(h)]=h
     tags.extend([(m.DT_STRTAB,0x600),(m.DT_STRSZ,len(strings)),(m.DT_SYMTAB,0x700),
-                 (m.DT_SYMENT,m.SYMBOL.size),(m.DT_HASH,0x900)])
+                 (m.DT_SYMENT,m.SYMBOL.size)])
+    if hash_style in ("sysv","both"):tags.append((m.DT_HASH,0x900))
+    if hash_style in ("gnu","both"):
+        exports=[i for i,(_,info,visibility,section,*_) in enumerate(symbols,1)
+                 if section and info>>4 in (1,2) and visibility==0]
+        first=exports[0] if exports else count
+        assert not exports or exports==list(range(first,count))
+        hashes=[m.gnu_hash(symbols[i-1][0]) for i in exports]
+        bloom=0
+        for v in hashes:bloom|=(1<<(v%64))|(1<<((v>>6)%64))
+        gnu=struct.pack("<IIIIQI",1,first,1,6,bloom,first if exports else 0)
+        gnu+=b"".join(struct.pack("<I",(v&~1)|int(i==len(hashes)-1)) for i,v in enumerate(hashes))
+        if gnu_override is not None:gnu=gnu_override
+        data[0xe00:0xe00+len(gnu)]=gnu
+        tags.append((m.DT_GNU_HASH,0xe00))
     for records,offset,tagspec in ((rela,0xa00,(m.DT_RELA,m.DT_RELASZ,m.DT_RELAENT,m.RELA.size)),
                                   (plt,0xd00,(m.DT_JMPREL,m.DT_PLTSZ,m.DT_PLTREL,m.DT_RELA))):
         if records:
@@ -59,7 +73,12 @@ def fixture(name="libconsumer.so",machine=EM_AARCH64,needed=(),symbols=(),rela=(
         data[0x380:0x380+len(property_note)]=property_note
         ph.append((m.PT_GNU_PROPERTY,4,0x380,0x380,0,len(property_note),len(property_note),8))
     ident=b"\x7fELF\x02\x01\x01"+bytes(9)
-    header=ELF64.pack(ident,3,machine,1,0,ELF64.size,0,0,ELF64.size,PH64.size,len(ph),0,0,0)
+    shoff=0x3500 if with_sections else 0
+    if with_sections:
+        data[shoff+m.SH64.size:shoff+2*m.SH64.size]=m.SH64.pack(0,11,2,0x700,0x700,
+                                                                 len(symdata),0,0,8,m.SYMBOL.size)
+    header=ELF64.pack(ident,3,machine,1,0,ELF64.size,shoff,0,ELF64.size,PH64.size,len(ph),
+                      m.SH64.size if with_sections else 0,2 if with_sections else 0,0)
     table=header+b"".join(PH64.pack(*p) for p in ph);data[:len(table)]=table
     return bytes(data)
 
@@ -142,7 +161,7 @@ class LinkTest(unittest.TestCase):
             self.link(spec())
     def test_unknown_tag(self):
         with self.assertRaisesRegex(ElfError,"unsupported dynamic tag"):
-            self.link(spec(extra=((0x6ffffef5,0),)))
+            self.link(spec(extra=((0x6ffffffe,0),)))
     def test_unsupported_x86_addend(self):
         s={"libconsumer.so":(fixture(machine=EM_X86_64,symbols=[("w",0x21,0,0,0,0)],
             rela=[(0x2000,(1<<32)|6,1)]),BASE)}
@@ -161,3 +180,56 @@ class LinkTest(unittest.TestCase):
             note=struct.pack("<III4sIIII",4,16,5,b"GNU\0",key,length,value,pad)
             with self.assertRaisesRegex(ElfError,"unsupported GNU property"):
                 self.link(spec(EM_X86_64,property_note=note))
+
+    def test_gnu_and_dual_hash(self):
+        for machine in (EM_AARCH64,EM_X86_64):
+            for style in ("gnu","both"):
+                s=spec(machine)
+                s["libconsumer.so"]=(fixture(machine=machine,needed=["libprovider.so"],
+                    symbols=[("answer",0x11,0,0,0,0)],
+                    rela=[(0x2000,(1<<32)|m.RELOC[machine][2],0)],
+                    hash_style=style,with_sections=True),BASE)
+                s["libprovider.so"]=(fixture("libprovider.so",machine,
+                    symbols=[("answer",0x11,0,1,0x3020,8)],hash_style=style),PROVIDER)
+                objs,report=self.link(s)
+                self.assertEqual(report["objects"][0]["hash_style"],style)
+                self.assertEqual(struct.unpack("<Q",objs["libconsumer.so"].image.read(BASE+0x2000,8))[0],
+                                 PROVIDER+0x3020)
+    def test_gnu_empty_no_extent(self):
+        with self.assertRaisesRegex(ElfError,"empty GNU hash"):
+            self.link({"libconsumer.so":(fixture(hash_style="gnu"),BASE)})
+    def test_gnu_bad_metadata(self):
+        hashval=m.gnu_hash("answer")
+        head=struct.pack("<IIIIQI",1,1,1,6,(1<<64)-1,1)
+        for raw in (struct.pack("<IIIIQI",1,1,3,6,0,1),head+struct.pack("<I",(hashval^2)|1),
+                    struct.pack("<IIIIQI",1,1,1,6,0,1)+struct.pack("<I",hashval|1),
+                    struct.pack("<IIIIQI",1,1,1,6,(1<<64)-1,2)+struct.pack("<I",hashval|1)):
+            with self.subTest(raw=raw),self.assertRaisesRegex(ElfError,"GNU hash"):
+                self.link({"libconsumer.so":(fixture(symbols=[("answer",0x11,0,1,0x3000,8)],
+                    hash_style="both",gnu_override=raw),BASE)})
+    def test_gnu_empty_hash_cannot_hide_export(self):
+        raw=struct.pack("<IIIIQI",1,1,1,6,0,0)
+        with self.assertRaisesRegex(ElfError,"omitted from GNU hash"):
+            self.link({"libconsumer.so":(fixture(symbols=[("answer",0x11,0,1,0x3000,8)],
+                hash_style="both",gnu_override=raw),BASE)})
+    def test_gnu_multiple_buckets(self):
+        names=sorted(("answer","func","other"),key=lambda n:m.gnu_hash(n)%3)
+        vals=[m.gnu_hash(n) for n in names]
+        buckets=[0,0,0]
+        for i,v in enumerate(vals,1):
+            if not buckets[v%3]:buckets[v%3]=i
+        packed=struct.pack("<IIIIQIII",3,1,1,6,(1<<64)-1,*buckets)
+        packed+=b"".join(struct.pack("<I",(v&~1)|int(i==len(vals)-1 or v%3!=vals[i+1]%3))
+                         for i,v in enumerate(vals))
+        _,r=self.link({"libconsumer.so":(fixture(symbols=[(n,0x11,0,1,0x3000,8) for n in names],
+                     hash_style="gnu",gnu_override=packed),BASE)})
+        self.assertEqual(r["objects"][0]["hash_style"],"gnu")
+    def test_relro_rounds_start_only(self):
+        b=bytearray(fixture(relro=True))
+        # RELRO begins 0x20 bytes inside LOAD page and ends on page boundary.
+        m.PH64.pack_into(b,ELF64.size+3*m.PH64.size,m.PT_RELRO,4,0x2020,0x2020,0,0xfe0,0xfe0,1)
+        objs,_=self.link({"libconsumer.so":(bytes(b),BASE)})
+        with self.assertRaises(ElfError):objs["libconsumer.so"].image.write_u64(BASE+0x2000,0)
+        objs["libconsumer.so"].image.write_u64(BASE+0x3000,42)
+        m.PH64.pack_into(b,ELF64.size+3*m.PH64.size,m.PT_RELRO,4,0x2020,0x2020,0,0xfd0,0xfd0,1)
+        with self.assertRaisesRegex(ElfError,"page-aligned end"):self.link({"libconsumer.so":(bytes(b),BASE)})

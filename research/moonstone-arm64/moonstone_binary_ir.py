@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lift bounded, straight-line AArch64 register-only leaf bytes into portable C.
+"""Lift bounded, acyclic AArch64 register-only leaf bytes into portable C.
 
 No ELF extraction, memory, flags, syscalls, stack, indirect calls, or full ABI.
 Qualification executes only the built-in synthetic fixtures.
@@ -28,14 +28,27 @@ REGOPS = {0x8b000000:"add", 0xcb000000:"sub", 0x8a000000:"and",
 def lift(raw, argc):
     require(isinstance(raw, bytes) and 0 < len(raw) <= MAX_OPS*4 and len(raw)%4==0,
             "invalid AArch64 instruction byte extent")
-    code=[]
+    code=[]; starts=[]; fixups=[]
+    count=len(raw)//4
     def reg(n):
         require(0<=n<=6, "only x0-x6 supported (no SP, XZR or reserved scratch)")
         return n
+    def target(i,value,bits):
+        if value&(1<<(bits-1)):value-=1<<bits
+        dest=i+value
+        require(i<dest<count,"branch target must be a forward in-range instruction")
+        return dest
     for i,(word,) in enumerate(struct.iter_unpack("<I",raw)):
+        starts.append(len(code))
         if word==RET:
-            require((i+1)*4==len(raw),"trailing bytes after RET")
-            code.append(["ret",0]); break
+            code.append(["ret",0]);continue
+        if word&0xfc000000==0x14000000:
+            dest=target(i,word&0x3ffffff,26)
+            fixups.append((len(code),dest));code.append(["jmp",dest]);continue
+        if word&0xff000000 in (0xb4000000,0xb5000000):
+            dest=target(i,(word>>5)&0x7ffff,19)
+            fixups.append((len(code),dest))
+            code.append(["nez" if word&(1<<24) else "eqz",reg(word&31),dest]);continue
         dst=reg(word&31)
         wn=word&0xff800000
         rn=(word>>5)&31
@@ -54,7 +67,10 @@ def lift(raw, argc):
         else:
             raise ElfError(f"unsupported AArch64 instruction at +{i*4:#x}: {word:#010x}")
         require(len(code)<MAX_OPS,"IR operation budget exceeded")
+    require(len(code)<=MAX_OPS,"IR operation budget exceeded")
     require(code and code[-1][0]=="ret","missing exact RET x30")
+    for ir_index,dest in fixups:
+        code[ir_index][-1]=starts[dest]
     return validate(prog(64,argc,code))
 
 
@@ -82,6 +98,11 @@ FIXTURES=(
     ("mov_and_xor",words([0xaa0103e2,0xca020000,RET]),[0xf0,0x33],0xc3),
     ("and_or",words([0x8a010002,0xaa020000,RET]),[0xf0,0x33],0xf0),
     ("movn",words([0x92800000,RET]),[],MASK),
+    ("cbz_zero",words([0xb4000060,movz(0,9),RET,movz(0,42),RET]),[0],42),
+    ("cbz_nonzero",words([0xb4000060,movz(0,9),RET,movz(0,42),RET]),[8],9),
+    ("cbnz_join_zero",words([0xb5000060,0x91001c00,0x14000002,0x91000800,RET]),[0],7),
+    ("cbnz_join_nonzero",words([0xb5000060,0x91001c00,0x14000002,0x91000800,RET]),[8],10),
+
 )
 
 
