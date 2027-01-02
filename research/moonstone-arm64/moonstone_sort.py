@@ -12,7 +12,7 @@ from pathlib import Path, PurePosixPath
 from moonstone_inventory import scan_partition, target_groups
 from moonstone_lab import ElfError, require
 
-TREE_LABELS = {"googlebook", "linux", "arm32", "arm64", "x86_64", "shared"}
+TREE_LABELS = {"googlebook", "linux", "arm32", "arm64", "x86_64", "x86_32", "shared"}
 SKIP = {".git", ".hg", ".svn", "node_modules", "__pycache__"}
 LANGUAGES = {
     ".c": "C", ".h": "C/C++ header", ".cpp": "C++", ".cc": "C++",
@@ -39,7 +39,8 @@ def classify_source(rel):
     hints = []
     for label, names in (
         ("arm64", {"arm64", "aarch64"}), ("arm32", {"arm", "arm32", "armeabi", "armv7", "armv7l"}),
-        ("x86_64", {"x86_64", "amd64"}), ("android", {"android", "googlebook", "gbos"}),
+        ("x86_64", {"x86_64", "amd64"}), ("x86_32", {"i386", "i486", "i586", "i686", "x86_32"}),
+        ("x86_family", {"x86"}), ("android", {"android", "googlebook", "gbos"}),
         ("linux", {"linux"})):
         if tokens & names:
             hints.append(label)

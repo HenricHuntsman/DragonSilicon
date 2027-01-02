@@ -56,9 +56,13 @@ class ElfMetadata(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             (root/"program").write_bytes(dynamic_elf())
-            (root/"libdep.so").write_bytes(dynamic_elf(False))
+            lib32 = dynamic_elf(False)
+            struct.pack_into("<I", lib32, 52+2*32, 0)  # no PT_INTERP for provider
+            (root/"libdep.so").write_bytes(lib32)
             (root/"arm64").mkdir()
-            (root/"arm64"/"libdep.so").write_bytes(dynamic_elf())
+            lib64 = dynamic_elf()
+            struct.pack_into("<I", lib64, 64+2*56, 0)
+            (root/"arm64"/"libdep.so").write_bytes(lib64)
             result=workbench({"googlebook":root})
             row=next(r for r in result["trees"]["googlebook"]["entries"] if r["path"]=="program")
             hints=row["loader_metadata"]["dependency_candidate_hints"][0]

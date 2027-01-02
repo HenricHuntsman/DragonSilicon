@@ -31,6 +31,10 @@ def plan(rows):
             continue
         if meta.get("elf_type")=="relocatable":
             blockers[name].append({"reason":"relocatable_section_and_module_dependencies_unchecked"})
+        elif name.lower().endswith(".ko"):
+            blockers[name].append({"reason":"kernel_module_native_rebuild_required"})
+        elif meta.get("elf_type") not in ("executable", "shared_or_pie"):
+            blockers[name].append({"reason":"unsupported_process_elf_type"})
         if meta.get("dependency_hints_truncated"):
             blockers[name].append({"reason":"dependency_hint_limit"})
         hints=meta.get("dependency_candidate_hints",[])
