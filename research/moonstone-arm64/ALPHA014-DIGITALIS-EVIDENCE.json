@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "scope": "original static fixtures only; external runner identity hash is not build provenance",
+  "host": "x86_64",
+  "native_control": {
+    "status": "PASS",
+    "passed": 66,
+    "failed": 0
+  },
+  "lanes": [
+    {
+      "lane": "digitalis",
+      "guest": "aarch64",
+      "expected_cases": 33,
+      "status": "BLOCKED_RUNNER_MISSING",
+      "rows": [],
+      "external_executed": false
+    },
+    {
+      "lane": "berberis",
+      "guest": "riscv64",
+      "expected_cases": 1,
+      "status": "BLOCKED_RUNNER_MISSING",
+      "rows": [],
+      "external_executed": false
+    }
+  ],
+  "art_jni_qualified": false,
+  "moonstone_boot_verified": false,
+  "status": "INCOMPLETE",
+  "parent_sha": "9ecc4751a4318fd08d83ce28c879ed5284cae0ff",
+  "parent_python_blob_hashes_verified": 35,
+  "tests": {
+    "baseline": 209,
+    "final": 227,
+    "new": 18,
+    "failed": 0
+  },
+  "llvm_rv64_decode": {
+    "decoder": "LLVM 19.1",
+    "decoded": 13,
+    "scope": "instruction extents and text only; no execution",
+    "instructions": [
+      "li\ta0, 6",
+      "li\ta1, 7",
+      "add\ta0, a0, a1",
+      "addi\tsp, sp, -16",
+      "sd\ta0, 0(sp)",
+      "li\ta0, 1",
+      "mv\ta1, sp",
+      "li\ta2, 8",
+      "li\ta7, 64",
+      "ecall",
+      "li\ta0, 0",
+      "li\ta7, 93",
+      "ecall"
+    ]
+  },
+  "synthetic_artifact_control": {
+    "status": "ARTIFACT_HEADERS_ONLY_PASS",
+    "rows": [
+      {
+        "path": "system/lib64/libberberis_arm64.so",
+        "status": "ARCH_MATCH",
+        "actual_machine": 62,
+        "expected_machine": 62,
+        "sha256": "40939b10300d5b779abc6c87f07819795ab3152d616fb77c1c9f0a3591231edb"
+      }
+    ],
+    "hashes_computed_not_trusted": true,
+    "guest_executed": false,
+    "boot_verified": false,
+    "scope": "original synthetic ELF shared object, not native bridge implementation"
+  },
+  "tool_availability": {
+    "cc": true,
+    "readelf": true,
+    "d8": false,
+    "adb": false,
+    "qemu-aarch64": false,
+    "berberis_program_runner_arm64": false,
+    "berberis_program_runner_riscv64": false,
+    "ndk_clang_available_in_path": false,
+    "android_art_on_host": false
+  },
+  "jni_class": {
+    "status": "JAVA_COMPILE_ONLY_PASS",
+    "major": 52,
+    "sha256": "923c2d1dca046bdc5f56a12431897ea6415791c4190420aa31d4dec6ce01ee9a",
+    "compiler_route": "jdk.compiler module, --release 8 unsupported, -source 8 -target 8 fallback",
+    "jni_executed": false
+  },
+  "pinned_artifact_paths": 74,
+  "sources_vendored": false
+}

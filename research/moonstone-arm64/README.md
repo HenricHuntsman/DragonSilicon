@@ -579,3 +579,7 @@ Still out of scope: arbitrary pointers, signed/extending loads, unaligned
 accesses, stack arguments, external calls, flags, SIMD/FP, exceptions, Bionic
 TLS, Binder/ART and full OS boot. See BOOT-ACCEPTANCE-ALPHA012.md for the
 independent recovery candidate and serial/guest qualification gates.
+
+## Alpha014 — Digitalis / Berberis integration lane
+
+See [Digitalis/Berberis Alpha014](DIGITALIS-BERBERIS-ALPHA014.md) for the pinned AOSP overlay, standalone runner adapter, JNI fixture and explicitly separate local/external/Android qualification results. The original Alpha013 translator stays unchanged. No recovery images or third-party implementations are included.

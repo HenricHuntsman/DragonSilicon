@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<manifest>
+  <remote name="dragonhub-digitalis-pinned" fetch="https://github.com/DigitalisX64/" />
+  <remove-project name="platform/frameworks/libs/binary_translation" path="frameworks/libs/binary_translation" />
+  <project name="platform_frameworks_libs_binary_translation" path="frameworks/libs/binary_translation" remote="dragonhub-digitalis-pinned" revision="4ebe5818ad31c8fc270d1254cf86094d0576294b" />
+  <remove-project name="device/generic/goldfish" path="device/generic/goldfish" />
+  <project name="device_generic_goldfish" path="device/generic/goldfish" remote="dragonhub-digitalis-pinned" revision="a77b104ce33e75c91c2ed9b83cadcecdb92c04da" />
+  <project name="digitalis" path="digitalis" remote="dragonhub-digitalis-pinned" revision="91ce858703d28950dfe494eb18b6a2058dcd6569" />
+  <project name="sample_hello_digitalis" path="sample/hellodigitalis" remote="dragonhub-digitalis-pinned" revision="91ea774daeb59299316645e8275c5586f45c43e3" />
+</manifest>

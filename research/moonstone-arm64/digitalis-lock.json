@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "base_release": "android16-qpr2-release",
+  "digitalis_manifest": {
+    "url": "https://github.com/DigitalisX64/manifest",
+    "commit": "c04ff674ee0926fe79e690b20493c7b2f0e380b4",
+    "default_blob": "53205dbcd6e8d2ea38b2bb1df4661100f7d3356a",
+    "include_blob": "f50082509e386b5cb9082fe2987acd273c4fad54"
+  },
+  "aosp_berberis_reference": {
+    "url": "https://android.googlesource.com/platform/frameworks/libs/binary_translation",
+    "commit": "a88c2a7a2d39b0c26caed425b8e9c1a100157881",
+    "guest": "riscv64",
+    "host": "x86_64",
+    "not_arm64_backend": true
+  },
+  "projects": [
+    {
+      "path": "frameworks/libs/binary_translation",
+      "name": "platform_frameworks_libs_binary_translation",
+      "commit": "4ebe5818ad31c8fc270d1254cf86094d0576294b",
+      "replaces": "platform/frameworks/libs/binary_translation"
+    },
+    {
+      "path": "device/generic/goldfish",
+      "name": "device_generic_goldfish",
+      "commit": "a77b104ce33e75c91c2ed9b83cadcecdb92c04da",
+      "replaces": "device/generic/goldfish"
+    },
+    {
+      "path": "digitalis",
+      "name": "digitalis",
+      "commit": "91ce858703d28950dfe494eb18b6a2058dcd6569"
+    },
+    {
+      "path": "sample/hellodigitalis",
+      "name": "sample_hello_digitalis",
+      "commit": "91ea774daeb59299316645e8275c5586f45c43e3"
+    }
+  ],
+  "blobs": [
+    {
+      "path": "enable_arm64_to_x86_64.mk",
+      "sha": "891ce8bca25c548947f185368d34851fd765c011"
+    },
+    {
+      "path": "berberis_config.mk",
+      "sha": "f0f3df8960f3bfb65dbf5c0178bc8a5ff953fbdf"
+    },
+    {
+      "path": "README.md",
+      "sha": "6f529098adf18a906dbcd67c815fe7448d76a989"
+    },
+    {
+      "path": "Android.bp",
+      "sha": "dee76ff2a9ae6abf3dcd0e1db5fd10c579bd5455"
+    },
+    {
+      "path": "native_bridge/arm64/native_bridge.cc",
+      "sha": "3146bf6f162c7b1052b0f4373519987c024f70bc"
+    },
+    {
+      "path": "program_runner/Android.bp",
+      "sha": "92dc8beb938f95d3d58f695acc3c720f6023bc9e"
+    },
+    {
+      "path": "program_runner/main.cc",
+      "sha": "b2249d19dc187bfff705098d1957e30ac09d24fd"
+    },
+    {
+      "path": "program_runner/program_runner.cc",
+      "sha": "4f4857a2e12fce94543a4a99e3f5a346086dff96"
+    }
+  ],
+  "artifacts": [
+    "system/bin/arm64/app_process64",
+    "system/bin/arm64/linker64",
+    "system/bin/berberis_program_runner_binfmt_misc_arm64",
+    "system/bin/berberis_program_runner_arm64",
+    "system/etc/binfmt_misc/arm64_dyn",
+    "system/etc/binfmt_misc/arm64_exe",
+    "system/etc/init/berberis.rc",
+    "system/etc/ld.config.arm64.txt",
+    "system/lib64/libberberis_arm64.so",
+    "system/lib64/libberberis_exec_region.so",
+    "system/lib64/libberberis_proxy_libEGL.so",
+    "system/lib64/libberberis_proxy_libGLESv1_CM.so",
+    "system/lib64/libberberis_proxy_libGLESv2.so",
+    "system/lib64/libberberis_proxy_libGLESv3.so",
+    "system/lib64/libberberis_proxy_libOpenMAXAL.so",
+    "system/lib64/libberberis_proxy_libOpenSLES.so",
+    "system/lib64/libberberis_proxy_libaaudio.so",
+    "system/lib64/libberberis_proxy_libamidi.so",
+    "system/lib64/libberberis_proxy_libandroid.so",
+    "system/lib64/libberberis_proxy_libandroid_runtime.so",
+    "system/lib64/libberberis_proxy_libbinder_ndk.so",
+    "system/lib64/libberberis_proxy_libc.so",
+    "system/lib64/libberberis_proxy_libcamera2ndk.so",
+    "system/lib64/libberberis_proxy_libjnigraphics.so",
+    "system/lib64/libberberis_proxy_libm.so",
+    "system/lib64/libberberis_proxy_libmediandk.so",
+    "system/lib64/libberberis_proxy_libnativehelper.so",
+    "system/lib64/libberberis_proxy_libnativewindow.so",
+    "system/lib64/libberberis_proxy_libneuralnetworks.so",
+    "system/lib64/libberberis_proxy_libvulkan.so",
+    "system/lib64/libberberis_proxy_libwebviewchromium_plat_support.so",
+    "system/lib64/arm64/ld-android.so",
+    "system/lib64/arm64/libEGL.so",
+    "system/lib64/arm64/libGLESv1_CM.so",
+    "system/lib64/arm64/libGLESv2.so",
+    "system/lib64/arm64/libGLESv3.so",
+    "system/lib64/arm64/libOpenMAXAL.so",
+    "system/lib64/arm64/libOpenSLES.so",
+    "system/lib64/arm64/libaaudio.so",
+    "system/lib64/arm64/libamidi.so",
+    "system/lib64/arm64/libandroid.so",
+    "system/lib64/arm64/libandroid_runtime.so",
+    "system/lib64/arm64/libandroidicu.so",
+    "system/lib64/arm64/libbase.so",
+    "system/lib64/arm64/libbinder_ndk.so",
+    "system/lib64/arm64/libc++.so",
+    "system/lib64/arm64/libc.so",
+    "system/lib64/arm64/libcamera2ndk.so",
+    "system/lib64/arm64/libcompiler_rt.so",
+    "system/lib64/arm64/libcrypto.so",
+    "system/lib64/arm64/libcutils.so",
+    "system/lib64/arm64/libdl.so",
+    "system/lib64/arm64/libdl_android.so",
+    "system/lib64/arm64/libgui.so",
+    "system/lib64/arm64/libicu.so",
+    "system/lib64/arm64/libicui18n.so",
+    "system/lib64/arm64/libicuuc.so",
+    "system/lib64/arm64/libjnigraphics.so",
+    "system/lib64/arm64/liblog.so",
+    "system/lib64/arm64/libm.so",
+    "system/lib64/arm64/libmediandk.so",
+    "system/lib64/arm64/libnative_bridge_vdso.so",
+    "system/lib64/arm64/libnativehelper.so",
+    "system/lib64/arm64/libnativewindow.so",
+    "system/lib64/arm64/libneuralnetworks.so",
+    "system/lib64/arm64/libsqlite.so",
+    "system/lib64/arm64/libssl.so",
+    "system/lib64/arm64/libstdc++.so",
+    "system/lib64/arm64/libsync.so",
+    "system/lib64/arm64/libutils.so",
+    "system/lib64/arm64/libvndksupport.so",
+    "system/lib64/arm64/libvulkan.so",
+    "system/lib64/arm64/libwebviewchromium_plat_support.so",
+    "system/lib64/arm64/libz.so"
+  ],
+  "license_note": "Public Digitalis entry states Apache-2.0; inspected implementation files have Apache-2.0 headers. Review full upstream notices and per-artifact licensing before distribution. No source or binaries vendored."
+}
