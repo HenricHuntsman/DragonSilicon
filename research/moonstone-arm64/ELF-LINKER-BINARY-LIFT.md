@@ -26,3 +26,34 @@ python3 -m unittest discover -s . -v
 The lift converts bounded little-endian register-only 64-bit leaves with exact RET x30, MOVZ/MOVN, register MOV, ADD/SUB (immediate or unshifted register), AND/ORR/EOR (unshifted), and MUL. It emits verified portable IR, C source and source digest; user input is never executed by the converter. Only deterministic built-in fixtures execute during qualification. Native compilation chooses the compiler's host ISA; on x86-64 this is actual x86-64 code, on Apple Silicon it is native ARM64, not Rosetta. The optional QEMU oracle requires QEMU when requested and compares the original ARM64 result as eight little-endian bytes. Unsupported registers, flags, memory, branches, system instructions, stack, dynamic control transfer and general binary translation fail closed. Full ELF-to-ELF rewriting still needs ABI, memory and control-flow support and integration with the Rust engine. Mac ELF reference tests model Linux ELF, not Mach-O; Rosetta is a separate gate.
 
 The real ELF qualification builds a freestanding consumer and provider using the native Linux x86-64 compiler, compares modeled bindings to independent nm export addresses, and verifies the relocated bytes without executing the supplied shared objects.
+
+
+## Alpha011 — GNU hash and real RELRO
+
+GNU hash tables now qualify without requiring a SysV table. Nonempty chains
+must cover a contiguous symbol suffix, stay within the symbol budget, and
+agree with the names, bucket assignments and Bloom filter. Dual-hash counts
+must agree. An empty GNU table requires a SysV count or a bounded, matching
+DYNSYM section extent (GNU-only objects with no independent extent are
+refused). Hash table support does not implement ELF versioning or interposition.
+Source reference: GNU hash format, https://sourceware.org/pipermail/binutils/2006-October/049450.html.
+
+A RELRO interval can begin inside a LOAD page when its end is page-aligned.
+The reference model removes write permission from all mapped bytes in those
+pages after validation and relocation; it does not change host permissions.
+Nonaligned ends and cross-region intervals still fail closed.
+
+Compiler qualification supports all three hash styles with eager RELRO, and
+an explicit AArch64 LLVM cross-build lane. Cross-built shared objects are
+linked in the reference model only, never executed. Run:
+
+```sh
+python3 research/moonstone-arm64/moonstone_dynlink_qualify.py --out gnu-relro --hash-style gnu --relro
+python3 research/moonstone-arm64/moonstone_dynlink_qualify.py --out arm-gnu-relro --cc clang-21 --nm llvm-nm-21 --target aarch64 --hash-style gnu --relro
+python3 research/moonstone-arm64/moonstone_skip_audit.py --root . --out rust-ignore-audit.json
+```
+
+The Rust audit source inventory is heuristic and the compiled ignored-test
+listing is separate. Neither executes ignored tests or converts a cancelled,
+skipped, or ignored test to a pass. Review benchmark cost and external
+hardware/oracle requirements before choosing any ignored test to run.

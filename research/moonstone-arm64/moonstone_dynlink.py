@@ -31,9 +31,11 @@ DT_STRSZ, DT_SYMENT, DT_SONAME, DT_PLTSZ, DT_PLTREL, DT_JMPREL = 10, 11, 14, 2, 
 DT_RELR, DT_RELRSZ, DT_RELRENT = 36, 35, 37
 DT_ANDROID_RELA, DT_ANDROID_RELASZ = 0x60000011, 0x60000012
 DT_RELACOUNT, DT_FLAGS, DT_FLAGS_1 = 0x6ffffff9, 30, 0x6ffffffb
+DT_GNU_HASH = 0x6ffffef5
+SH64 = struct.Struct("<IIQQQQIIQQ")
 SYMBOL = struct.Struct("<IBBHQQ")
 RELOC = {EM_AARCH64: (1027, 257, 1025, 1026), EM_X86_64: (8, 1, 6, 7)}
-ALLOWED = {DT_NEEDED, DT_HASH, DT_STRTAB, DT_SYMTAB, DT_RELA, DT_RELASZ, DT_RELAENT,
+ALLOWED = {DT_NEEDED, DT_HASH, DT_GNU_HASH, DT_STRTAB, DT_SYMTAB, DT_RELA, DT_RELASZ, DT_RELAENT,
            DT_STRSZ, DT_SYMENT, DT_SONAME, DT_PLTSZ, DT_PLTREL, DT_JMPREL,
            DT_RELR, DT_RELRSZ, DT_RELRENT, DT_ANDROID_RELA, DT_ANDROID_RELASZ,
            DT_RELACOUNT, DT_FLAGS, DT_FLAGS_1, 3, 24}  # PLTGOT, BIND_NOW
@@ -110,9 +112,85 @@ class Obj:
     tags: dict
     relro: tuple | None
     properties: list = field(default_factory=list)
+    hash_style: str = ""
 
     def read(self, address, size):
         return self.image.read(checked_address(self.image.bias, address), size, PF_R, True)
+
+
+def gnu_hash(name):
+    value=5381
+    for byte in name.encode("ascii"):
+        value=(value*33+byte)&0xffffffff
+    return value
+
+
+def section_symbol_count(source, obj):
+    """For empty GNU hash, require an independently bounded SHT_DYNSYM extent.
+
+    A GNU hash with no buckets can omit undefined symbols from its count.
+    A fully stripped, GNU-only object with no reliable extent is refused.
+    """
+    _,_,_,_,_,_,shoff,_,_,_,_,shentsize,shnum,_=ELF64.unpack_from(source)
+    require(0<shnum<=16384 and shentsize==SH64.size and
+            ELF64.size<=shoff<=len(source)-shnum*SH64.size,
+            "empty GNU hash needs bounded DYNSYM section or SysV hash")
+    matches=[]
+    for i in range(shnum):
+        _,typ,flags,va,off,size,_,_,_,entsize=SH64.unpack_from(source,shoff+i*SH64.size)
+        if typ==11 and va==obj.tags[DT_SYMTAB]:
+            require(flags&2 and entsize==SYMBOL.size and size%SYMBOL.size==0 and
+                    0<size<=MAX_SYMBOLS*SYMBOL.size and off<=len(source)-size and
+                    source[off:off+size]==obj.read(va,size),"inconsistent DYNSYM section")
+            matches.append(size//SYMBOL.size)
+    require(len(matches)==1,"empty GNU hash needs unique DYNSYM section")
+    return matches[0]
+
+
+def gnu_extent(obj,source,sysv_count):
+    base=obj.tags[DT_GNU_HASH]
+    nb,first,bloom_count,shift=struct.unpack("<IIII",obj.read(base,16))
+    require(base%8==0 and 0<nb<=MAX_SYMBOLS and 0<first<=MAX_SYMBOLS and
+            0<bloom_count<=MAX_SYMBOLS and bloom_count&(bloom_count-1)==0 and shift<32,
+            "invalid GNU hash header")
+    blooms=struct.unpack("<"+"Q"*bloom_count,obj.read(base+16,8*bloom_count))
+    buckets=struct.unpack("<"+"I"*nb,obj.read(base+16+8*bloom_count,4*nb))
+    chain_base=base+16+8*bloom_count+4*nb
+    starts=sorted((index,bucket) for bucket,index in enumerate(buckets) if index)
+    if not starts:
+        count=sysv_count if sysv_count is not None else section_symbol_count(source,obj)
+        require(first<=count,"empty GNU hash symbol offset exceeds table")
+        return count,(first,blooms,shift,nb,{})
+    require(starts[0][0]==first,"GNU hash chain gap at first symbol")
+    chains={}
+    cursor=first
+    for start,bucket in starts:
+        require(start==cursor,"overlapping or noncontiguous GNU hash buckets")
+        while True:
+            require(cursor<MAX_SYMBOLS and (sysv_count is None or cursor<sysv_count),
+                    "GNU hash chain exceeds symbol budget")
+            word=struct.unpack("<I",obj.read(chain_base+4*(cursor-first),4))[0]
+            chains[cursor]=(bucket,word)
+            cursor+=1
+            if word&1:break
+    require(sysv_count is None or cursor==sysv_count,"GNU/SysV symbol count mismatch")
+    return cursor,(first,blooms,shift,nb,chains)
+
+
+def validate_gnu(symbols,metadata):
+    first,blooms,shift,nb,chains=metadata
+    for i,sym in enumerate(symbols):
+        exported=sym.defined and sym.bind in (1,2) and sym.visibility==0
+        if i not in chains:
+            require(not exported,"visible definition omitted from GNU hash")
+            continue
+        require(i>=first and exported,"non-exported symbol in GNU hash chain")
+        bucket,word=chains[i]
+        h=gnu_hash(sym.name)
+        bits=(1<<(h%64))|(1<<((h>>shift)%64))
+        require(h%nb==bucket and h&~1==word&~1 and
+                blooms[(h//64)%len(blooms)]&bits==bits,
+                "GNU hash chain or bloom disagrees with symbol")
 
 
 def parse_object(name, source, bias, memory_budget=MAX_MEMORY):
@@ -199,9 +277,10 @@ def parse_object(name, source, bias, memory_budget=MAX_MEMORY):
                     value&~masks[key]==0 and pad==0,"unsupported GNU property")
             obj.properties.append({"type":key,"bits":value,"enforced":False})
             last=key;cursor+=16
-    fields={DT_HASH,DT_STRTAB,DT_STRSZ,DT_SYMTAB,DT_SYMENT}
+    fields={DT_STRTAB,DT_STRSZ,DT_SYMTAB,DT_SYMENT}
     require(fields.issubset(tags) and tags[DT_SYMENT]==SYMBOL.size and
-            0 < tags[DT_STRSZ] <= MAX_STRINGS, "bounded SysV symbol/string tables required")
+            0 < tags[DT_STRSZ] <= MAX_STRINGS and (DT_HASH in tags or DT_GNU_HASH in tags),
+            "bounded dynamic hash and symbol/string tables required")
     strings=obj.read(tags[DT_STRTAB],tags[DT_STRSZ])
     require(strings[0]==0 and strings[-1]==0,"invalid ELF string table")
     def string(index):
@@ -217,10 +296,16 @@ def parse_object(name, source, bias, memory_budget=MAX_MEMORY):
             all(valid_name(n) for n in obj.needed),"invalid or duplicate dependencies")
     if DT_SONAME in tags:
         require(string(tags[DT_SONAME])==name,"SONAME does not match supplied name")
-    buckets, count=struct.unpack("<II",obj.read(tags[DT_HASH],8))
-    require(0 < buckets <= MAX_SYMBOLS and 0 < count <= MAX_SYMBOLS,"SysV hash extent exceeds limit")
-    indices=struct.unpack("<"+"I"*(buckets+count),obj.read(tags[DT_HASH]+8,4*(buckets+count)))
-    require(all(i<count for i in indices),"invalid SysV hash index")
+    count=None
+    if DT_HASH in tags:
+        buckets,count=struct.unpack("<II",obj.read(tags[DT_HASH],8))
+        require(0 < buckets <= MAX_SYMBOLS and 0 < count <= MAX_SYMBOLS,"SysV hash extent exceeds limit")
+        indices=struct.unpack("<"+"I"*(buckets+count),obj.read(tags[DT_HASH]+8,4*(buckets+count)))
+        require(all(i<count for i in indices),"invalid SysV hash index")
+    metadata=None
+    if DT_GNU_HASH in tags:
+        count,metadata=gnu_extent(obj,source,count)
+    obj.hash_style="both" if DT_HASH in tags and metadata is not None else ("gnu" if metadata is not None else "sysv")
     for i,(idx,info,other,section,value,ssize) in enumerate(SYMBOL.iter_unpack(
             obj.read(tags[DT_SYMTAB],count*SYMBOL.size))):
         if i==0:
@@ -235,14 +320,18 @@ def parse_object(name, source, bias, memory_budget=MAX_MEMORY):
         if section:
             image.locate(checked_address(bias,value),max(ssize,1),PF_X if kind==2 else PF_R)
         obj.symbols.append(Sym(symname,bind,kind,other,bool(section),value,ssize))
+    if metadata is not None:validate_gnu(obj.symbols,metadata)
     relro=[h for h in headers if h[0]==PT_RELRO]
     require(len(relro)<=1,"multiple RELRO ranges")
     if relro:
         _,_,_,v,_,_,n,_=relro[0]
         start=checked_address(bias,v)
-        require(n>0 and start%PAGE==0 and n%PAGE==0,"RELRO requires exact aligned pages in this model")
-        image.locate(start,n,PF_W)
-        obj.relro=(start,n)
+        require(n>0 and (start+n)%PAGE==0,"RELRO requires page-aligned end")
+        region,_=image.locate(start,n,PF_W)
+        # Model all bytes mapped in the protected first page, even when the
+        # segment itself starts inside that page. No native mprotect is used.
+        seal=max(region.address,start&-PAGE)
+        obj.relro=(seal,start+n-seal)
     return obj
 
 
@@ -383,7 +472,7 @@ def link(specs, root):
     report={"kind":"moonstone_reference_dynamic_link","machine":objects[root].machine,"root":root,
             "objects":[{"name":o.name,"source_sha256":o.source_hash,"needed":o.needed,
                         "bias":o.image.bias,"relro_sealed":bool(o.relro),
-                        "gnu_properties":o.properties,
+                        "gnu_properties":o.properties,"hash_style":o.hash_style,
                         "segments":[{"address":r.address,"end":r.end,"flags":r.flags,
                                      "sha256":sha(r.data)} for r in o.image.regions]} for o in objects.values()],
             "relocations":[{"object":o.name,"address":a,"value":v,"table":t,"provider":p}
