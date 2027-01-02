@@ -278,7 +278,14 @@ def qualify(engine, qemu, out):
             mapping = plan["entry_mapping"]
             extracted = elf[mapping["offset"]:mapping["offset"] + len(body)]
             require(extracted == body, "fixture extraction mismatch")
-            raw_path.write_bytes(extracted)
+            # Alpha002 reference loader is deliberately Python-owned memory,
+            # not executable mapping. Bind actual compiler input to its entry.
+            from moonstone_loader import load_image
+            loaded = load_image(elf)
+            loaded_body = loaded.read(loaded.entry, len(body), PF_X, file_backed=True)
+            require(loaded_body == extracted, "reference loaded entry mismatch")
+            row["reference_load"] = loaded.report(elf)
+            raw_path.write_bytes(loaded_body)
             row["elf_sha256"], row["body_sha256"] = plan["sha256"], sha(body)
             reference = run_command([qemu_path, str(elf_path)], case)
             row["qemu"] = reference

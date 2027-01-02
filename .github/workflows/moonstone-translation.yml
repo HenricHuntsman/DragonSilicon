@@ -34,7 +34,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: ELF planner unit tests
+      - name: ELF planner, reference loader and inventory unit tests
         run: python3 -m unittest discover -s research/moonstone-arm64 -v
 
       - name: Install LLVM 21 and QEMU reference
