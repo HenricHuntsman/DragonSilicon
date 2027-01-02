@@ -34,7 +34,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: ELF metadata, code workbench, converter, loader and process unit tests
+      - name: ELF metadata, link plan, code/IR conversion, repair and process unit tests
         run: python3 -m unittest discover -s research/moonstone-arm64 -v
 
       - name: Install LLVM 21 and QEMU reference
@@ -49,7 +49,15 @@ jobs:
           echo /usr/lib/llvm-21/bin >> "$GITHUB_PATH"
           qemu-aarch64 --version
 
+      - name: Typed portable IR native and cross rebuild qualification
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: |
+          python3 research/moonstone-arm64/moonstone_portir.py qualify \
+            --out "$RUNNER_TEMP/moonstone-portir-native" \
+            --cross-out "$RUNNER_TEMP/moonstone-portir-cross"
+
       - name: Build DragonSilicon development engine
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         id: engine
         run: |
           rustup toolchain install
@@ -59,6 +67,7 @@ jobs:
           cargo build --locked -p stela-dev
 
       - name: Compile ARM64 fixtures and compare native results with QEMU
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
         run: |
           python3 research/moonstone-arm64/moonstone_lab.py qualify \
             --engine target/debug/stela-dev \
@@ -78,10 +87,6 @@ jobs:
             --engine target/debug/stela-dev \
             --out "$RUNNER_TEMP/moonstone-native-svc"
 
-      - name: Engine, compiler, loader and CLI regression tests
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
-        run: cargo test --locked --no-fail-fast -p stela-dev -p stela-compiler -p stela-engine -p stela-loader
-
       - name: Upload synthetic fixture evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -98,5 +103,11 @@ jobs:
             ${{ runner.temp }}/moonstone-native-svc/*/state-*.json
             ${{ runner.temp }}/moonstone-source-native/qualification.json
             ${{ runner.temp }}/moonstone-source-cross/qualification.json
+            ${{ runner.temp }}/moonstone-portir-native/qualification.json
+            ${{ runner.temp }}/moonstone-portir-cross/qualification.json
           retention-days: 7
           if-no-files-found: warn
+
+      - name: Engine, compiler, loader and CLI regression tests
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: cargo test --locked --no-fail-fast -p stela-dev -p stela-compiler -p stela-engine -p stela-loader

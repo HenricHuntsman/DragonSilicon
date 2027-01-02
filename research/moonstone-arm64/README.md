@@ -316,3 +316,80 @@ Do not interpret diagnostic improvements as a repair of that failure.
 | Kernel/driver compatibility | Exact kernel release, configs, module vermagic/symbol versions, device-tree/HAL and hardware abstractions | Open; cannot translate kernel modules by ISA alone |
 | Android security/service compatibility | Real guest linker, Binder, SELinux policy, property service, init, graphics and audio | Open |
 | Regression and release | Native and QEMU parity, actual hardware where required, repeatable build receipts, clean rollback, isolated boot | Partial synthetic tests; no Android boot claim |
+
+## Alpha006 — typed portable IR, dependency closure and staged repair review
+
+The second converter exposes an explicit versioned 32/64-bit unsigned integer
+IR with up to four function arguments, eight virtual registers, sixteen
+statically addressed local slots and at most 256 instructions. It supports
+add/sub/mul, logical operations, modulo-width shifts, loads/stores of local
+slots, comparisons, forward conditional/unconditional branches and returns.
+A forward dataflow validator intersects initialized register and memory
+states at each join. It rejects unknown instructions, undefined reads, bad
+widths, non-forward branches and paths that do not terminate. No arbitrary
+memory accesses, native pointers, syscalls, indirect branches, guest stack,
+external calls, flags-dependent x86 branches, floating point, SIMD or threads.
+
+Strict new ARM64 and System V x86-64 source adapters accept selected 64-bit
+register instructions (ARM64 also accepts forward CBZ/CBNZ). They map the
+first four integer arguments and architectural return registers to neutral
+IR. These are small leaf-body adapters, not complete assemblers or ABI
+emulators; no calling existing code, stack frames or ABI preservation
+beyond the declared argument/result interface. The generated C implements
+the checked IR. Original files are never modified or executed. The source
+scanner only advertises the new route for self-contained no-argument
+bodies, because it cannot infer a callable signature from an arbitrary file.
+ARM32 source assembly remains supported by Alpha005's restricted subset;
+the neutral IR additionally targets compiler-generated ARM32 for 32-bit
+programs, with 64-bit-on-A32 cross qualification explicitly open.
+
+```bash
+python3 research/moonstone-arm64/moonstone_portir.py convert \
+  --from arm64 --args 2 --source /path/to/supported-leaf.s \
+  --out "$HOME/work/portable-leaf-new"
+python3 research/moonstone-arm64/moonstone_portir.py qualify \
+  --out "$HOME/work/portable-fixtures-new"
+```
+
+The workbench also produces a same-tree dependency-candidate closure and
+dependency-first order from direct ELF metadata. Missing/ambiguous libraries,
+unresolved metadata, relocatable modules, graph resource limits and cycles
+or their dependents stay blocked. An ordered candidate is not an actual
+resolved linker, verified ABI or executable. No archive/nested APEX
+dependency coverage is implied.
+
+The staged repair tool accepts an exact typed-IR baseline, candidate and
+expected-result vectors. It requires the baseline SHA-256, refuses a changed
+interface or duplicate vectors, records before/after results and regressions,
+and writes a review diff and immutable-input evidence in a new directory.
+A failed candidate receives no generated C; a passing candidate is still
+review-required. No automatic patch application, whole-program equivalence,
+generic AI repair, compilation or native execution is claimed by this tool.
+It is a review gate that an external coding agent can use.
+
+```bash
+python3 research/moonstone-arm64/moonstone_repair.py \
+  --baseline original.json --candidate proposed.json --vectors regression-vectors.json \
+  --expected-baseline-sha256 "$(sha256sum original.json | cut -d' ' -f1)" \
+  --out "$HOME/work/repair-review-new"
+```
+
+Local evidence: 113 offline unit tests and 26/26 native synthetic C rebuilds
+(13 cases, GCC -O0 and -O2) with full-width result comparison. Hosted typed
+IR C-to-ARM64/ARM32 cross-build/QEMU tests are required before cross results
+are asserted. Alpha005's earlier source-to-source native/cross step passed
+on GitHub. Alpha003's full hosted Rust suite passed on a runner without
+AVX512-FP16, so the original FP16 hardware-specific repair is not fully
+qualified. Alpha004/005's native SVC-resume step failed and full job logs
+were not yet available; the Alpha006 workflow uploads short qualification
+receipts before the lengthy Rust suite. Do not infer a repair of this
+failure. Mainline and actual Moonstone inputs are unchanged.
+
+Remaining major gates: real source/partition inventory; richer compiler AST
+and generated build graph; general machine-code/IR lifting; native guest
+memory isolation; dynamic linker and TLS/relocation/symbol namespaces;
+real ARM32 binary execution; syscall, thread, signals, Binder and service
+compatibility; kernel modules and hardware/HAL qualification; isolated
+actual Android boot; AI candidate generation and end-to-end reviewed
+rollback. These remain explicit blockers, not implemented by the synthetic
+IR and candidate-planning work.

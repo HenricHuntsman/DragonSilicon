@@ -15,6 +15,8 @@ from pathlib import Path, PurePosixPath
 from moonstone_convert import MAX_SOURCE, REGS, parse
 from moonstone_inventory import scan_partition
 from moonstone_elfmeta import MetadataInspector
+from moonstone_portir import ADAPTERS, source_to_ir
+from moonstone_linkplan import plan as link_plan
 from moonstone_lab import ElfError, require
 from moonstone_sort import SKIP, TREE_LABELS, classify_source
 
@@ -119,8 +121,21 @@ class Inspector:
                         candidates.append(isa)
                     except ElfError:
                         pass
+            wide_candidates = []
+            if size <= MAX_SOURCE:
+                for isa in ADAPTERS:
+                    try:
+                        # The scanner cannot infer a callable signature. Only
+                        # accept self-contained no-argument bodies automatically.
+                        source_to_ir(src, isa, 0)
+                        wide_candidates.append(isa)
+                    except ElfError:
+                        pass
             row["strict_converter_source_isas"] = candidates
-            row["conversion_route"] = "strict_arithmetic_ir_candidate" if len(candidates) == 1 else "assembly_manual_review"
+            row["portable64_converter_source_isas"] = wide_candidates
+            row["conversion_route"] = ("strict_arithmetic_ir_candidate" if len(candidates) == 1
+                else "portable64_ir_candidate" if len(wide_candidates) == 1
+                else "assembly_manual_review")
         elif kind in ("C", "C++", "C/C++ header", "Rust", "Go"):
             row["conversion_route"] = "source_rebuild_review"
             if re.search(r"\b(?:asm|__asm__|__asm|global_asm|core::arch|std::arch)\b", src):
@@ -206,6 +221,7 @@ def workbench(trees, max_files=20000):
             row["area"] = ("archive_native_library" if row["container"] == "archive" else
                            area(row["path"], "binary"))
         link_candidates(report["entries"])
+        report["dependency_closure_plan"] = link_plan(report["entries"])
         report["area_counts"] = dict(Counter(row["area"] for row in sources + report["entries"]))
         report["route_counts"] = dict(Counter(row["conversion_route"] for row in sources + report["entries"]))
         report["content_inspected_count"] = sum(row["content_inspected"] for row in sources)
