@@ -1,0 +1,107 @@
+name: DragonSilicon Alpha010 host qualification
+
+on:
+  pull_request:
+    paths:
+      - 'crates/stela-*/**'
+      - 'research/moonstone-arm64/**'
+      - '.github/workflows/alpha010-host-qualification.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_BUILD_JOBS: "2"
+
+jobs:
+  portable:
+    name: portable Rust (${{ matrix.lane }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - lane: linux-x86_64
+            runner: ubuntu-22.04
+            triple: x86_64-unknown-linux-gnu
+          - lane: windows-x86_64
+            runner: windows-2025
+            triple: x86_64-pc-windows-msvc
+          - lane: linux-aarch64
+            runner: ubuntu-24.04-arm
+            triple: aarch64-unknown-linux-gnu
+          - lane: macos-aarch64
+            runner: macos-26
+            triple: aarch64-apple-darwin
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Verify all 45 reviewed Rust source identities
+        run: python research/moonstone-arm64/moonstone_legacy_audit.py --root .
+      - name: Verify actual host toolchain (mandatory, no architecture fallback)
+        env:
+          EXPECTED_HOST: ${{ matrix.triple }}
+        run: |
+          rustup toolchain install
+          rustc -vV
+          actual="$(rustc -vV | sed -n 's/^host: //p' | tr -d '\r')"
+          test "$actual" = "$EXPECTED_HOST"
+      - name: Pure compiler and engine policy tests (no emitted code executed)
+        run: |
+          cargo test --locked -p stela-compiler --test alpha010_portable
+          cargo test --locked -p stela-engine --test alpha010_portable
+      - name: Portable clock tests (test fixture only, never a physical driver claim)
+        run: |
+          cargo test --locked -p stela-driver-base --lib test_clock::tests
+          cargo test --locked -p stela-driver-base --lib the_clock_reads_the_platforms_counter_where_one_is_named
+      - name: Engine and loader compile-only check
+        run: cargo check --locked -p stela-compiler -p stela-engine -p stela-loader
+
+  x86-posix:
+    name: x86-64 Linux native and modeled suites
+    runs-on: ubuntu-22.04
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify actual x86-64 host
+        run: |
+          rustup toolchain install
+          rustc -vV
+          test "$(uname -m)" = x86_64
+      - name: Driver base and storage fixture suites
+        run: cargo test --locked --no-fail-fast -p stela-driver-base -p stela-driver-storage --lib
+      - name: Compiler and engine tests, including explicit Linux instruction models
+        run: cargo test --locked --no-fail-fast -p stela-compiler -p stela-engine --lib
+
+  rosetta:
+    name: macOS x86-64 process under confirmed Rosetta
+    runs-on: macos-26
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Confirm Rosetta is available and process is translated
+        run: |
+          test "$(uname -m)" = arm64
+          test "$(arch -x86_64 /usr/sbin/sysctl -in sysctl.proc_translated)" = 1
+          rustup toolchain install 1.99.1-x86_64-apple-darwin --profile minimal
+          rustup run 1.99.1-x86_64-apple-darwin rustc -vV
+          test "$(rustup run 1.99.1-x86_64-apple-darwin rustc -vV | sed -n 's/^host: //p')" = x86_64-apple-darwin
+      - name: Portable and translated x86-64 compiler/engine tests
+        run: |
+          rustup run 1.99.1-x86_64-apple-darwin cargo test --locked -p stela-compiler --test alpha010_portable
+          rustup run 1.99.1-x86_64-apple-darwin cargo test --locked -p stela-engine --test alpha010_portable
+          rustup run 1.99.1-x86_64-apple-darwin cargo test --locked --no-fail-fast -p stela-compiler -p stela-engine --lib

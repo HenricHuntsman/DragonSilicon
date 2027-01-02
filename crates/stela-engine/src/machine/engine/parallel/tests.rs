@@ -3449,6 +3449,7 @@ fn a_pe_inside_a_block_has_applied_every_post_counted_as_applied() {
 /// in any state and across derived state changes, and exits to the engine
 /// once a post or an open code page cell leaves it something to complete;
 /// the engine's DSB completes that and reopens the native path.
+#[cfg(target_arch = "x86_64")]
 #[test]
 fn native_dsb_completes_only_without_outstanding_maintenance() {
     use super::super::mirrors::{BARRIER, CODE_PAGE};

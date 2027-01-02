@@ -469,3 +469,23 @@ fn baseline_register_operation(word: u32, operation: &Operation) -> bool {
             | Operation::Return
     )
 }
+
+#[cfg(all(test, not(target_arch = "x86_64")))]
+#[test]
+fn alpha010_non_x86_host_refuses_x86_native_checked_mapping() {
+    let source = [0x9100_0400u32, 0xd65f_03c0]
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .collect();
+    let refusal = CheckedMemoryBlock::compile(
+        1,
+        GuestAddress(0x1000),
+        source,
+        CheckedMemoryProfile::SpAlignmentDisabled,
+        TargetCpu::Baseline,
+    );
+    assert!(
+        refusal.is_err(),
+        "non-x86 host must not admit x86-64 native execution"
+    );
+}

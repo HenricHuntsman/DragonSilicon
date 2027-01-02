@@ -412,6 +412,10 @@ fn checked_low128_literal_entry_requires_context_and_preserves_full_fault_state(
                 let immediate = ((address - PC.0) / 4) as u32;
                 let word = form | (immediate << 5) | destination;
                 let body = block(&[word, RET]);
+                let needs_atomic_load16 = body.requirements.required_host_caps
+                    & stela_compiler::context::memory::host_caps::ATOMIC_LOAD16
+                    != 0;
+                let host_has_atomic_load16 = body.identity.target.supports(TargetCpu::AtomicLoad16);
                 let mut registers = GuestState {
                     nzcv: 0xa000_0000,
                     fpcr: 0x0040_0000,
@@ -426,7 +430,7 @@ fn checked_low128_literal_entry_requires_context_and_preserves_full_fault_state(
                 assert!(worker.run(&body, &mut registers).is_err());
                 assert_eq!(registers, original);
                 let mut pc = PC;
-                let observed = fp_access::with_nonstreaming_low128(
+                let outcome = fp_access::with_nonstreaming_low128(
                     &ids,
                     &fp,
                     &worker.system,
@@ -451,8 +455,25 @@ fn checked_low128_literal_entry_requires_context_and_preserves_full_fault_state(
                         }
                     },
                 )
-                .unwrap()
                 .unwrap();
+                if needs_atomic_load16 && !host_has_atomic_load16 {
+                    // Compare the exact typed refusal, not a generic error or
+                    // a modeled execution result. No prefix may be retired.
+                    let Err(crate::Error::Finalization(failure)) = outcome else {
+                        panic!("expected typed checked-memory finalization refusal");
+                    };
+                    assert!(matches!(
+                        failure.cause,
+                        crate::system::process_memory::ProcessMemoryError::Memory(
+                            MemoryStatus::Unsupported
+                        )
+                    ));
+                    assert!(failure.observation.is_none() && failure.raw_memory.is_none());
+                    assert_eq!(registers, original);
+                    assert_eq!(pc, PC);
+                    continue;
+                }
+                let observed = outcome.unwrap();
                 let mut expected = original;
                 if address + bytes as u64 > DATA + 128 {
                     let fault = observed.fault.unwrap();
