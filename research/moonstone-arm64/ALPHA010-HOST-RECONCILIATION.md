@@ -76,3 +76,11 @@ emits x86-64 machine code and has no native ARM64 execution backend. On Apple
 Silicon, translated x86 process evidence is Rosetta evidence, not ARM native
 execution. Android Bionic/TLS, Binder/HAL, real images, physical hardware and
 complete OS boot remain open. Do not claim them from synthetic results.
+
+### Fix01: hosted formatting correction
+
+Alpha010 initial run 53271351857: Linux and Windows portable input jobs
+passed; rustfmt failed on the portable compiler integration test and scalable
+test match layout. Fix01 applies the exact logged formatting changes, refreshes
+the one affected legacy Git blob identity, and reruns the local checks.
+New hosted Rust and actual ARM/Mac results remain separate from the initial run.

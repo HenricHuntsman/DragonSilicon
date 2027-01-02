@@ -322,16 +322,22 @@ fn every_sve_and_sme_form_of_the_sme_chips_runs_or_is_undefined() {
                             // Only a typed absent-host-capability refusal can
                             // enter the compile-only lane. Never install the
                             // output or alter the machine's actual target.
-                            use stela_compiler::{CompileError, CompileErrorKind, UnsupportedReason};
+                            use stela_compiler::{
+                                CompileError, CompileErrorKind, UnsupportedReason,
+                            };
                             let missing = match &error {
                                 PreparationError::Compile(CompileError {
                                     kind: CompileErrorKind::SmeMemory(reason),
                                     ..
                                 }) if reason.available == machine.target => Some(reason.required),
                                 PreparationError::Compile(CompileError {
-                                    kind: CompileErrorKind::Unsupported(
-                                        UnsupportedReason::HostCapabilityRequired { required, .. },
-                                    ),
+                                    kind:
+                                        CompileErrorKind::Unsupported(
+                                            UnsupportedReason::HostCapabilityRequired {
+                                                required,
+                                                ..
+                                            },
+                                        ),
                                     ..
                                 }) => Some(*required),
                                 _ => None,

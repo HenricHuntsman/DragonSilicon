@@ -30,8 +30,8 @@ fn alpha010_checked_store_has_compiler_derived_requirements() {
         BlockProfile::ORDINARY.with_checked_memory(CheckedMemoryProfile::SpAlignmentDisabled),
         TargetCpu::Baseline,
     );
-    let plan =
-        stela_compiler::block::CompilationPlan::new(&source, GuestAddress(0x4000), &options).unwrap();
+    let plan = stela_compiler::block::CompilationPlan::new(&source, GuestAddress(0x4000), &options)
+        .unwrap();
     assert_eq!(plan.source_bytes(), source.len());
     assert!(plan.memory_requirements().is_some());
     let emitted = plan.compile().unwrap();
