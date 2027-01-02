@@ -1,12 +1,7 @@
 name: Moonstone native Mac portable qualification
 on:
-  pull_request:
-    paths:
-      - 'research/moonstone-arm64/moonstone_dynlink.py'
-      - 'research/moonstone-arm64/moonstone_binary_ir.py'
-      - 'research/moonstone-arm64/test_moonstone_dynlink.py'
-      - 'research/moonstone-arm64/test_moonstone_binary_ir.py'
-      - '.github/workflows/moonstone-linker-macos.yml'
+  # The general macOS CI job now runs the automatic leaf qualification.
+  # Keep this independent manual retry lane for runner troubleshooting.
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,7 +23,7 @@ jobs:
           cc --version
       - name: ELF reference model and ARM64 lift unit tests
         working-directory: research/moonstone-arm64
-        run: python3 -m unittest -v test_moonstone_dynlink test_moonstone_binary_ir
+        run: python3 -m unittest discover -v
       - name: Compile and run trusted lifted code on Mac
         run: python3 research/moonstone-arm64/moonstone_binary_ir.py qualify --out "$RUNNER_TEMP/moonstone-mac-lift"
       - name: Upload native Mac qualification

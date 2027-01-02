@@ -106,3 +106,28 @@ jobs:
 
       - name: Test
         run: cargo test --locked -p stela-cli --lib
+
+
+      - name: Set up Python for Moonstone Mac qualification
+        id: moonstone_python
+        if: ${{ !cancelled() && matrix.system == 'macos' && hashFiles('research/moonstone-arm64/moonstone_binary_ir.py') != '' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+
+      - name: Run native Mac Moonstone leaf translation
+        if: ${{ !cancelled() && matrix.system == 'macos' && steps.moonstone_python.outcome == 'success' }}
+        run: |
+          sw_vers
+          uname -m
+          python3 -m unittest discover -s research/moonstone-arm64 -v
+          python3 research/moonstone-arm64/moonstone_binary_ir.py qualify --out "$RUNNER_TEMP/moonstone-mac-lift"
+
+      - name: Upload Mac Moonstone native qualification
+        if: ${{ always() && matrix.system == 'macos' && hashFiles('research/moonstone-arm64/moonstone_binary_ir.py') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: moonstone-ci-mac-lift-${{ github.sha }}
+          path: ${{ runner.temp }}/moonstone-mac-lift/qualification.json
+          if-no-files-found: warn
+          retention-days: 7

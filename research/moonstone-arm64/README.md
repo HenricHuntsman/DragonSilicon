@@ -549,3 +549,33 @@ the separate actual Moonstone guest gate and skip classifications.
 
 References: [LSB ELF symbol versioning](https://refspecs.linuxbase.org/LSB_3.0.0/LSB-PDA/LSB-PDA/symversion.html);
 [Arm AAPCS64](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst).
+
+## Alpha013 — eight integer arguments and byte-accurate mixed-width memory
+
+Raw lift now produces versioned portable IR v2 (64-bit register storage, nine
+internal registers including an inaccessible scratch register, eight integer
+inputs x0–x7 and x0 return). The original v1 typed IR/source adapters and
+four-input contract are retained. v2 makes byte-addressed little-endian stack
+loads/stores explicit for 1/2/4/8-byte naturally aligned unsigned accesses,
+including partial writes, mixed-width aliasing and byte-level definite
+initialization across joins. Native C uses explicit unsigned shifts, not host
+pointer casts, and never executes an input binary. ARM64 W-register arithmetic,
+logical operations, MOVZ/MOVN/MOVK, and CBZ/CBNZ zero-extend/test the correct
+width (only supported unshifted integer instruction forms). Full-width oracle
+arguments use MOVZ/MOVK. All raw fixture inputs are owned fixed bytes.
+
+Qualification adds 15 raw vectors and tests for malformed width, alignment,
+unsupported opcodes, frame overflow, partial initialization and scratch aliasing.
+Two additional native Rust checked-memory tests exercise the fixed mixed-width
+stack overwrite and eight-register leaf (RET replaced with a branch to an
+explicit boundary). For actual AArch64 instruction differential verification,
+run the existing raw-lift qualification with qemu-aarch64. The existing general
+macOS CI lane, which previously completed successfully for Rust, now also runs
+the Python suite and native portable C fixtures; the separate Mac workflow is
+retained for manual retries. Actual host architecture is recorded. Neither path
+establishes Rosetta or Android guest compatibility.
+
+Still out of scope: arbitrary pointers, signed/extending loads, unaligned
+accesses, stack arguments, external calls, flags, SIMD/FP, exceptions, Bionic
+TLS, Binder/ART and full OS boot. See BOOT-ACCEPTANCE-ALPHA012.md for the
+independent recovery candidate and serial/guest qualification gates.
